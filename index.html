@@ -1,0 +1,3397 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>심야 편의점 진상 손님 — 3단계 일차·연출 완성판</title>
+    <meta
+      name="description"
+      content="Day 1~3 일차별 근무 수칙과 제한 시간 안에 서류 모순을 찾아 시급을 지키는 단일 파일 심야 편의점 검수 웹 게임"
+    />
+    <meta property="og:title" content="심야 편의점 진상 손님" />
+    <meta
+      property="og:description"
+      content="Day 1~3 야간 편의점 근무 동안 신분증·쿠폰·영수증 모순을 가려내는 검수 게임"
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+
+    <!-- Google Fonts CDN: 한국어 본문(Noto Sans KR), UI 디스플레이(Plus Jakarta Sans), 고정폭 숫자(JetBrains Mono) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Noto+Sans+KR:wght@400;500;700&family=Plus+Jakarta+Sans:wght@600;700&display=swap"
+      rel="stylesheet"
+    />
+
+    <style>
+      :root {
+        /* 60-30-10 심야 편의점 팔레트 */
+        --bg-night: #0b1120;
+        --bg-surface: #131c31;
+        --bg-panel: #1a2642;
+        --bg-dark-card: #090e1a;
+        --border-subtle: rgba(148, 163, 184, 0.2);
+
+        --paper-bg: #f8fafc;
+        --paper-alt: #f1f5f9;
+        --paper-border: #cbd5e1;
+        --ink-dark: #0f172a;
+        --ink-muted: #475569;
+
+        --text-light: #f1f5f9;
+        --text-dim: #94a3b8;
+
+        --accent-approve: #10b981;
+        --accent-approve-dark: #059669;
+        --accent-reject: #ef4444;
+        --accent-reject-dark: #dc2626;
+        --accent-wage: #f59e0b;
+
+        --radius-md: 12px;
+        --radius-sm: 8px;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        background-color: var(--bg-night);
+        color: var(--text-light);
+        font-family: 'Noto Sans KR', 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+        line-height: 1.45;
+        -webkit-font-smoothing: antialiased;
+      }
+
+      .mono-num {
+        font-family: 'JetBrains Mono', 'Noto Sans KR', monospace;
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* 3단계 ②: 화면 테두리 빛 연출 (compositor opacity 애니메이션) */
+      .screen-glow {
+        position: fixed;
+        inset: 0;
+        pointer-events: none;
+        z-index: 150;
+        opacity: 0;
+      }
+
+      .screen-glow.glow-correct {
+        box-shadow: inset 0 0 64px rgba(16, 185, 129, 0.65),
+          inset 0 0 18px rgba(52, 211, 153, 0.85);
+        animation: edgeGlowFlash 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .screen-glow.glow-wrong {
+        box-shadow: inset 0 0 68px rgba(239, 68, 68, 0.7),
+          inset 0 0 20px rgba(248, 113, 113, 0.9);
+        animation: edgeGlowFlash 0.55s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      @keyframes edgeGlowFlash {
+        0% {
+          opacity: 0;
+        }
+        20% {
+          opacity: 1;
+        }
+        100% {
+          opacity: 0;
+        }
+      }
+
+      .app-shell {
+        max-width: 1360px;
+        margin: 0 auto;
+        padding: 12px 20px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+      }
+
+      /* 3단계 ③: 노트북(1024px 이상)에서 스크롤 없이 한 화면에 맞도록 높이를 뷰포트에 고정 */
+      @media (min-width: 1024px) {
+        html,
+        body {
+          height: 100%;
+          overflow: hidden;
+        }
+        .app-shell {
+          height: 100dvh;
+          max-height: 100dvh;
+          overflow: hidden;
+        }
+      }
+
+      /* 상단 상태 바 */
+      .top-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 10px 18px;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        flex-shrink: 0;
+      }
+
+      .brand-title {
+        font-family: 'Plus Jakarta Sans', 'Noto Sans KR', sans-serif;
+        font-size: 1.08rem;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        color: var(--text-light);
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .hud-metrics {
+        display: flex;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 10px;
+        font-size: 0.88rem;
+        color: var(--text-dim);
+      }
+
+      .hud-item strong {
+        color: var(--text-light);
+        font-weight: 700;
+        margin-left: 4px;
+      }
+
+      .hud-item.day strong {
+        color: #38bdf8;
+      }
+
+      .hud-item.wage strong {
+        color: var(--accent-wage);
+      }
+
+      .hud-item.positive strong {
+        color: var(--accent-approve);
+      }
+
+      .hud-item.negative strong {
+        color: var(--accent-reject);
+      }
+
+      .sep {
+        color: rgba(148, 163, 184, 0.4);
+        user-select: none;
+      }
+
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .btn-secondary {
+        padding: 7px 13px;
+        background-color: transparent;
+        color: var(--text-light);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        font-size: 0.84rem;
+        font-weight: 500;
+        cursor: pointer;
+        white-space: nowrap;
+        flex-shrink: 0;
+        transition: background-color 0.15s ease, border-color 0.15s ease;
+      }
+
+      .btn-secondary:hover {
+        background-color: rgba(255, 255, 255, 0.08);
+        border-color: rgba(148, 163, 184, 0.45);
+      }
+
+      .btn-secondary.is-muted {
+        color: var(--text-dim);
+        border-color: rgba(239, 68, 68, 0.35);
+      }
+
+      .btn-secondary:focus-visible,
+      .btn-action:focus-visible,
+      .btn-primary:focus-visible,
+      .doc-card:focus-visible {
+        outline: 2px solid var(--accent-wage);
+        outline-offset: 2px;
+      }
+
+      /* 상단 '오늘의 근무 규칙' + '손님 제한 시간' 통합 패널 */
+      .rules-timer-panel {
+        display: grid;
+        grid-template-columns: 1fr 270px;
+        gap: 14px;
+        padding: 10px 16px;
+        background-color: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        align-items: center;
+        flex-shrink: 0;
+      }
+
+      .rules-block {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .rules-heading {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .rules-heading h2 {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .wage-rule-note {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+      }
+
+      .rules-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 4px 14px;
+        font-size: 0.8rem;
+        color: var(--text-dim);
+      }
+
+      .rules-grid strong {
+        color: var(--text-light);
+        font-weight: 600;
+      }
+
+      .rule-item.is-new {
+        color: #fde68a;
+      }
+
+      .rule-item.is-new strong {
+        color: var(--accent-wage);
+      }
+
+      .timer-block {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        padding: 9px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+
+      .timer-header {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .timer-label {
+        font-size: 0.78rem;
+        color: var(--text-dim);
+      }
+
+      .timer-status-text {
+        font-size: 0.76rem;
+        font-weight: 600;
+        color: var(--accent-approve);
+      }
+
+      .timer-block.warning .timer-status-text,
+      .timer-block.timeout .timer-status-text {
+        color: var(--accent-reject);
+      }
+
+      .timer-value-row {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+      }
+
+      .timer-seconds {
+        font-size: 1.25rem;
+        font-weight: 700;
+        color: var(--accent-wage);
+      }
+
+      .timer-block.warning .timer-seconds,
+      .timer-block.timeout .timer-seconds {
+        color: var(--accent-reject);
+      }
+
+      .timer-track {
+        width: 100%;
+        height: 5px;
+        background-color: rgba(148, 163, 184, 0.16);
+        border-radius: 3px;
+        overflow: hidden;
+      }
+
+      .timer-fill {
+        width: 100%;
+        height: 100%;
+        background-color: var(--accent-wage);
+        transform-origin: left center;
+        transition: transform 0.1s linear, background-color 0.2s ease;
+      }
+
+      .timer-block.warning .timer-fill,
+      .timer-block.timeout .timer-fill {
+        background-color: var(--accent-reject);
+      }
+
+      /* 메인 작업 영역: 좌측 손님 카운터 + 우측 서류 3종 */
+      .workspace-grid {
+        display: grid;
+        grid-template-columns: 350px 1fr;
+        gap: 14px;
+        align-items: stretch;
+        flex: 1;
+        min-height: 0;
+      }
+
+      /* 좌측: 손님 카운터 패널 */
+      .customer-panel {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+      }
+
+      .panel-kicker {
+        font-size: 0.78rem;
+        color: var(--text-dim);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 6px;
+        flex-shrink: 0;
+      }
+
+      .customer-card {
+        background-color: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      /* ASSETS 연동 이미지 슬롯 & 어두운 기본 카드 */
+      .asset-slot {
+        width: 100%;
+        border-radius: var(--radius-sm);
+        overflow: hidden;
+        background-color: var(--bg-dark-card);
+        border: 1px solid rgba(148, 163, 184, 0.18);
+        position: relative;
+        flex-shrink: 0;
+      }
+
+      .asset-slot.customer-visual {
+        height: clamp(104px, 16vh, 138px);
+      }
+
+      .asset-slot.doc-visual {
+        height: clamp(68px, 11vh, 92px);
+      }
+
+      .asset-slot.zoom-visual {
+        height: 185px;
+      }
+
+      .asset-img {
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+        display: block;
+      }
+
+      .asset-slot.doc-visual .asset-img,
+      .asset-slot.zoom-visual .asset-img {
+        object-fit: contain;
+        background-color: var(--bg-dark-card);
+      }
+
+      .dark-card-fallback {
+        width: 100%;
+        height: 100%;
+        background: linear-gradient(155deg, #0f172a 0%, #070b14 100%);
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 8px;
+        text-align: center;
+      }
+
+      .dark-card-monogram {
+        font-size: 1.15rem;
+        font-weight: 700;
+        color: var(--text-light);
+        letter-spacing: 0.04em;
+      }
+
+      .dark-card-caption {
+        font-size: 0.74rem;
+        color: var(--text-dim);
+      }
+
+      .customer-identity {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .customer-identity h3 {
+        font-size: 1.08rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .customer-meta {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+      }
+
+      .speech-box {
+        background-color: rgba(11, 17, 32, 0.65);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        padding: 9px 11px;
+        font-size: 0.86rem;
+        color: var(--text-light);
+        line-height: 1.45;
+      }
+
+      .speech-label {
+        display: block;
+        font-size: 0.72rem;
+        color: var(--text-dim);
+        margin-bottom: 2px;
+      }
+
+      /* 계산대 위 구매 품목 목록 */
+      .basket-section {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .section-label {
+        font-size: 0.8rem;
+        font-weight: 600;
+        color: var(--text-dim);
+        flex-shrink: 0;
+      }
+
+      .basket-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        min-height: 0;
+      }
+
+      .basket-item {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        padding: 7px 10px;
+        background-color: rgba(255, 255, 255, 0.03);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        font-size: 0.86rem;
+      }
+
+      .basket-item-name {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .basket-item-note {
+        font-size: 0.74rem;
+        color: var(--text-dim);
+      }
+
+      .basket-item-note.restricted {
+        color: var(--accent-wage);
+        font-weight: 500;
+      }
+
+      .basket-total-row {
+        margin-top: auto;
+        padding-top: 8px;
+        border-top: 1px solid var(--border-subtle);
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        font-size: 0.9rem;
+        flex-shrink: 0;
+      }
+
+      .basket-total-row strong {
+        font-size: 1.15rem;
+        color: var(--accent-wage);
+      }
+
+      /* 우측: 서류 3종 검수 영역 (신분증 · 쿠폰 · 영수증) */
+      .desk-panel {
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 14px 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+        min-height: 0;
+      }
+
+      .documents-grid {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .doc-card {
+        background-color: var(--paper-bg);
+        color: var(--ink-dark);
+        border: 1px solid var(--paper-border);
+        border-radius: var(--radius-sm);
+        padding: 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        box-shadow: 0 4px 12px rgba(2, 6, 23, 0.25);
+        cursor: pointer;
+        text-align: left;
+        min-height: 0;
+        overflow: hidden;
+        transition: transform 0.15s cubic-bezier(0.16, 1, 0.3, 1), box-shadow 0.15s ease,
+          border-color 0.15s ease;
+      }
+
+      .doc-card:hover {
+        transform: translateY(-2px);
+        border-color: var(--accent-wage);
+        box-shadow: 0 8px 20px rgba(2, 6, 23, 0.35);
+      }
+
+      .doc-card.receipt-style {
+        background-color: #ffffff;
+        background-image: repeating-linear-gradient(
+          0deg,
+          transparent,
+          transparent 24px,
+          rgba(15, 23, 42, 0.03) 25px
+        );
+      }
+
+      .doc-card.empty-doc {
+        background-color: var(--paper-alt);
+        color: var(--ink-muted);
+      }
+
+      .doc-empty-body {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        text-align: center;
+        gap: 4px;
+        padding: 8px 4px;
+      }
+
+      .doc-header {
+        border-bottom: 1px solid var(--paper-border);
+        padding-bottom: 6px;
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        flex-shrink: 0;
+      }
+
+      .doc-type {
+        font-size: 0.92rem;
+        font-weight: 700;
+        color: var(--ink-dark);
+      }
+
+      .doc-zoom-hint {
+        font-size: 0.72rem;
+        font-weight: 600;
+        color: var(--ink-muted);
+      }
+
+      .doc-card:hover .doc-zoom-hint {
+        color: #b45309;
+      }
+
+      .doc-fields {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 0.84rem;
+        overflow-y: auto;
+        min-height: 0;
+      }
+
+      .doc-field {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+      }
+
+      .doc-field-label {
+        font-size: 0.72rem;
+        color: var(--ink-muted);
+      }
+
+      .doc-field-value {
+        font-size: 0.88rem;
+        font-weight: 600;
+        color: var(--ink-dark);
+        word-break: keep-all;
+      }
+
+      .doc-divider {
+        border: none;
+        border-top: 1px dashed var(--paper-border);
+        margin: 1px 0;
+      }
+
+      .receipt-lines {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 0.81rem;
+      }
+
+      .receipt-line {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+      }
+
+      .receipt-line.total {
+        font-weight: 700;
+        font-size: 0.9rem;
+        padding-top: 4px;
+        border-top: 1px solid var(--paper-border);
+      }
+
+      /* 판정 버튼 및 피드백 영역 (노트북 무스크롤을 위해 같은 하단 슬롯에서 교체) */
+      .bottom-control-slot {
+        flex-shrink: 0;
+      }
+
+      .action-bar {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+
+      .action-bar.is-hidden {
+        display: none;
+      }
+
+      .btn-action {
+        min-height: 48px;
+        padding: 10px 18px;
+        border: none;
+        border-radius: var(--radius-sm);
+        font-size: 0.98rem;
+        font-weight: 700;
+        cursor: pointer;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 8px;
+        transition: transform 0.12s cubic-bezier(0.16, 1, 0.3, 1), background-color 0.15s ease,
+          opacity 0.15s ease;
+      }
+
+      .btn-action:active:not(:disabled) {
+        transform: scale(0.985);
+      }
+
+      .btn-action:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .btn-reject {
+        background-color: var(--accent-reject);
+        color: #ffffff;
+      }
+
+      .btn-reject:hover:not(:disabled) {
+        background-color: var(--accent-reject-dark);
+      }
+
+      .btn-approve {
+        background-color: var(--accent-approve);
+        color: #052e16;
+      }
+
+      .btn-approve:hover:not(:disabled) {
+        background-color: var(--accent-approve-dark);
+        color: #ffffff;
+      }
+
+      .shortcut-hint {
+        font-size: 0.78rem;
+        font-weight: 500;
+        opacity: 0.82;
+      }
+
+      /* 판정 직후 정답/오답 이유 + 시급 변동 피드백 배너 */
+      .feedback-box {
+        padding: 10px 14px;
+        border-radius: var(--radius-sm);
+        border: 1px solid var(--border-subtle);
+        background-color: var(--bg-panel);
+        display: none;
+        flex-direction: column;
+        gap: 5px;
+      }
+
+      .feedback-box.visible {
+        display: flex;
+        animation: fadeSlideIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+      }
+
+      .feedback-box.correct {
+        border-color: rgba(16, 185, 129, 0.6);
+        background-color: rgba(16, 185, 129, 0.14);
+      }
+
+      .feedback-box.wrong {
+        border-color: rgba(239, 68, 68, 0.6);
+        background-color: rgba(239, 68, 68, 0.14);
+      }
+
+      .feedback-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 8px;
+      }
+
+      .feedback-title {
+        font-size: 0.96rem;
+        font-weight: 700;
+      }
+
+      .feedback-box.correct .feedback-title {
+        color: #34d399;
+      }
+
+      .feedback-box.wrong .feedback-title {
+        color: #f87171;
+      }
+
+      .wage-delta {
+        font-size: 0.86rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .feedback-reason {
+        font-size: 0.86rem;
+        color: var(--text-light);
+      }
+
+      .feedback-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 2px;
+      }
+
+      .feedback-reaction {
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .feedback-next-wrap {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .auto-next-text {
+        font-size: 0.78rem;
+        color: var(--text-dim);
+        white-space: nowrap;
+      }
+
+      .btn-primary {
+        min-height: 38px;
+        padding: 8px 16px;
+        background-color: var(--accent-wage);
+        color: #0f172a;
+        border: none;
+        border-radius: var(--radius-sm);
+        font-size: 0.88rem;
+        font-weight: 700;
+        cursor: pointer;
+        white-space: nowrap;
+        transition: background-color 0.15s ease, transform 0.12s ease;
+      }
+
+      .btn-primary:hover {
+        background-color: #fbbf24;
+      }
+
+      .btn-primary:active {
+        transform: scale(0.985);
+      }
+
+      /* 서류 확대 모달 */
+      .modal-backdrop {
+        position: fixed;
+        inset: 0;
+        background-color: rgba(2, 6, 23, 0.78);
+        display: none;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        z-index: 100;
+      }
+
+      .modal-backdrop.open {
+        display: flex;
+        animation: fadeIn 0.15s ease-out;
+      }
+
+      .modal-dialog {
+        width: 100%;
+        max-width: 540px;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 20px;
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        box-shadow: 0 20px 48px rgba(0, 0, 0, 0.6);
+      }
+
+      .modal-top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+      }
+
+      .modal-title {
+        font-size: 1rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .modal-doc-wrap .doc-card {
+        cursor: default;
+        transform: none;
+        box-shadow: none;
+        padding: 20px;
+      }
+
+      .modal-doc-wrap .doc-card:hover {
+        transform: none;
+        border-color: var(--paper-border);
+      }
+
+      .modal-doc-wrap .doc-type {
+        font-size: 1.15rem;
+      }
+
+      .modal-doc-wrap .doc-field-label {
+        font-size: 0.82rem;
+      }
+
+      .modal-doc-wrap .doc-field-value {
+        font-size: 1.06rem;
+      }
+
+      .modal-doc-wrap .receipt-lines {
+        font-size: 0.94rem;
+      }
+
+      .modal-footer {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 0.82rem;
+        color: var(--text-dim);
+      }
+
+      /* 일차 정산 및 최종 근무 종료 화면 */
+      .summary-screen {
+        display: none;
+        background-color: var(--bg-surface);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-md);
+        padding: 22px 26px;
+        max-width: 820px;
+        width: 100%;
+        margin: 0 auto;
+        flex-direction: column;
+        gap: 16px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .summary-screen.visible {
+        display: flex;
+      }
+
+      .summary-header {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        border-bottom: 1px solid var(--border-subtle);
+        padding-bottom: 12px;
+        flex-shrink: 0;
+      }
+
+      .summary-header h1 {
+        font-size: 1.42rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .summary-sub {
+        font-size: 0.9rem;
+        color: var(--text-dim);
+      }
+
+      .summary-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 10px;
+        flex-shrink: 0;
+      }
+
+      .stat-box {
+        background-color: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        padding: 11px 12px;
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .stat-label {
+        font-size: 0.76rem;
+        color: var(--text-dim);
+      }
+
+      .stat-value {
+        font-size: 1.12rem;
+        font-weight: 700;
+        color: var(--text-light);
+      }
+
+      .stat-value.wage {
+        color: var(--accent-wage);
+      }
+
+      .stat-value.approve {
+        color: var(--accent-approve);
+      }
+
+      .stat-value.reject {
+        color: var(--accent-reject);
+      }
+
+      .next-rule-banner {
+        padding: 11px 14px;
+        background-color: rgba(245, 158, 11, 0.12);
+        border: 1px solid rgba(245, 158, 11, 0.45);
+        border-radius: var(--radius-sm);
+        font-size: 0.88rem;
+        color: #fde68a;
+        flex-shrink: 0;
+      }
+
+      .next-rule-banner strong {
+        color: var(--accent-wage);
+      }
+
+      .log-section {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        flex: 1;
+        min-height: 0;
+      }
+
+      .log-list {
+        list-style: none;
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        overflow-y: auto;
+        min-height: 0;
+        padding-right: 4px;
+      }
+
+      .log-item {
+        padding: 9px 12px;
+        background-color: var(--bg-panel);
+        border: 1px solid var(--border-subtle);
+        border-radius: var(--radius-sm);
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 12px;
+        font-size: 0.85rem;
+      }
+
+      .log-left {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .log-reason {
+        font-size: 0.79rem;
+        color: var(--text-dim);
+      }
+
+      .log-result {
+        font-weight: 700;
+        white-space: nowrap;
+        flex-shrink: 0;
+      }
+
+      .log-result.ok {
+        color: var(--accent-approve);
+      }
+
+      .log-result.fail {
+        color: var(--accent-reject);
+      }
+
+      .summary-actions {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 12px;
+        padding-top: 6px;
+        border-top: 1px solid var(--border-subtle);
+        flex-shrink: 0;
+      }
+
+      .best-record-note {
+        font-size: 0.84rem;
+        color: var(--text-dim);
+      }
+
+      .hidden {
+        display: none !important;
+      }
+
+      @keyframes fadeSlideIn {
+        from {
+          opacity: 0;
+          transform: translateY(4px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      @keyframes fadeIn {
+        from {
+          opacity: 0;
+        }
+        to {
+          opacity: 1;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .feedback-box.visible,
+        .modal-backdrop.open,
+        .screen-glow.glow-correct,
+        .screen-glow.glow-wrong {
+          animation: none;
+        }
+        .btn-action,
+        .btn-primary,
+        .btn-secondary,
+        .doc-card,
+        .timer-fill {
+          transition: none;
+        }
+      }
+
+      @media (max-width: 1023px) {
+        .rules-timer-panel {
+          grid-template-columns: 1fr;
+        }
+        .rules-grid {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .workspace-grid {
+          grid-template-columns: 1fr;
+        }
+        .documents-grid {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 760px) {
+        .app-shell {
+          padding: 14px;
+        }
+        .top-bar {
+          flex-wrap: wrap;
+          gap: 12px;
+        }
+        .rules-grid {
+          grid-template-columns: 1fr;
+        }
+        .documents-grid {
+          grid-template-columns: 1fr;
+        }
+        .summary-stats {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- 3단계 ②: 정답·오답 화면 테두리 빛 오버레이 -->
+    <div class="screen-glow" id="screen-glow" aria-hidden="true"></div>
+
+    <div class="app-shell">
+      <!-- 상단 상태 바 -->
+      <header class="top-bar">
+        <div class="brand-title">심야 편의점 검수대</div>
+        <div class="hud-metrics mono-num" aria-live="polite">
+          <span class="hud-item day"><strong id="hud-day">Day 1 / 3</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="hud-item">진행 <strong id="hud-progress">1 / 4</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="hud-item wage">현재 시급 <strong id="hud-wage">10,030원</strong></span>
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="hud-item" id="hud-balance-wrap"
+            >누적 수당/벌금 <strong id="hud-balance">0원</strong></span
+          >
+          <span class="sep" aria-hidden="true">·</span>
+          <span class="hud-item">최고 시급 <strong id="hud-best-wage">10,030원</strong></span>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="btn-secondary" id="btn-mute" aria-pressed="false">
+            효과음 ON
+          </button>
+          <button type="button" class="btn-secondary" id="btn-header-restart">처음부터</button>
+        </div>
+      </header>
+
+      <!-- 오늘의 근무 규칙 + 손님 제한 시간 -->
+      <section class="rules-timer-panel" aria-label="오늘의 근무 규칙 및 제한 시간">
+        <div class="rules-block">
+          <div class="rules-heading">
+            <h2 id="rules-title">Day 1 오늘의 근무 규칙</h2>
+            <span class="wage-rule-note mono-num"
+              >기준일 2026.12.03 · 정답 시급 +1,000원 · 오답 시급 -1,000원 / 벌금 -3,000원</span
+            >
+          </div>
+          <div class="rules-grid" id="rules-grid"></div>
+        </div>
+
+        <div class="timer-block" id="timer-block" aria-live="polite">
+          <div class="timer-header">
+            <span class="timer-label">손님 제한 시간</span>
+            <span class="timer-status-text" id="timer-status">응대 중</span>
+          </div>
+          <div class="timer-value-row">
+            <span class="timer-seconds mono-num" id="timer-seconds">30.0초</span>
+            <span class="timer-label mono-num">총 30초</span>
+          </div>
+          <div class="timer-track" aria-hidden="true">
+            <div class="timer-fill" id="timer-fill"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 메인 플레이 화면: 손님 카운터 + 서류 3종 -->
+      <main id="play-view" class="workspace-grid">
+        <!-- 좌측: 손님 정보 및 계산대 물품 -->
+        <section class="customer-panel" aria-label="손님 카운터">
+          <div class="panel-kicker">
+            <span>카운터 앞 손님</span>
+            <span class="mono-num" id="customer-order-no">대기번호 #01</span>
+          </div>
+
+          <div class="customer-card">
+            <div class="asset-slot customer-visual" id="customer-asset-slot"></div>
+
+            <div class="customer-identity">
+              <h3 id="customer-name">손님 이름</h3>
+              <div class="customer-meta" id="customer-meta">방문 정보</div>
+            </div>
+
+            <div class="speech-box">
+              <span class="speech-label">손님 말풍선</span>
+              <p id="customer-dialogue">"대사"</p>
+            </div>
+          </div>
+
+          <div class="basket-section">
+            <div class="section-label">계산대 위 실제 물건</div>
+            <ul class="basket-list" id="basket-list"></ul>
+            <div class="basket-total-row">
+              <span>실제 물건 합계</span>
+              <strong class="mono-num" id="basket-total">0원</strong>
+            </div>
+          </div>
+        </section>
+
+        <!-- 우측: 제출 서류 3종(신분증·쿠폰·영수증) + 판정 버튼 + 결과 피드백 -->
+        <section class="desk-panel" aria-label="서류 검수 책상">
+          <div class="panel-kicker">
+            <span>제출 서류 3종 대조</span>
+            <span>각 서류를 클릭하면 크게 확대해서 볼 수 있습니다</span>
+          </div>
+
+          <div class="documents-grid">
+            <button type="button" class="doc-card" id="doc-id" aria-label="신분증 확대 보기"></button>
+            <button type="button" class="doc-card" id="doc-coupon" aria-label="쿠폰 확대 보기"></button>
+            <button
+              type="button"
+              class="doc-card receipt-style"
+              id="doc-receipt"
+              aria-label="영수증 확대 보기"
+            ></button>
+          </div>
+
+          <div class="bottom-control-slot">
+            <!-- 판정 결과 피드백 박스 -->
+            <div class="feedback-box" id="feedback-box" role="status" aria-live="polite">
+              <div class="feedback-top">
+                <span class="feedback-title" id="feedback-title">정답입니다!</span>
+                <span class="wage-delta mono-num" id="feedback-delta">시급 +1,000원</span>
+              </div>
+              <p class="feedback-reason" id="feedback-reason"></p>
+              <div class="feedback-footer">
+                <p class="feedback-reaction" id="feedback-reaction"></p>
+                <div class="feedback-next-wrap">
+                  <span class="auto-next-text mono-num" id="auto-next-text">2.4초 후 다음 손님</span>
+                  <button type="button" class="btn-primary" id="btn-next-now">다음 손님</button>
+                </div>
+              </div>
+            </div>
+
+            <!-- 승인 / 거절 액션 버튼 -->
+            <div class="action-bar" id="action-bar">
+              <button type="button" class="btn-action btn-reject" id="btn-reject">
+                <span>거절</span>
+                <span class="shortcut-hint mono-num">(A / ←)</span>
+              </button>
+              <button type="button" class="btn-action btn-approve" id="btn-approve">
+                <span>승인</span>
+                <span class="shortcut-hint mono-num">(D / →)</span>
+              </button>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- 일차 정산 및 최종 근무 종료 결과 화면 -->
+      <section id="summary-view" class="summary-screen" aria-label="근무 정산 결과">
+        <div class="summary-header">
+          <h1 id="summary-title">Day 1 근무 정산 완료</h1>
+          <p class="summary-sub" id="summary-subtitle">
+            오늘의 판정 정확도와 현재 시급을 확인하세요.
+          </p>
+        </div>
+
+        <div class="summary-stats mono-num">
+          <div class="stat-box">
+            <span class="stat-label">현재 시급</span>
+            <span class="stat-value wage" id="sum-final-wage">10,030원</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label" id="sum-accuracy-label">이번 일차 정확도</span>
+            <span class="stat-value" id="sum-accuracy">0 / 4</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">누적 수당 / 벌금</span>
+            <span class="stat-value" id="sum-balance">0원</span>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">누적 정산 일당</span>
+            <span class="stat-value approve" id="sum-total-pay">10,030원</span>
+          </div>
+        </div>
+
+        <div class="next-rule-banner hidden" id="next-rule-banner"></div>
+
+        <div class="log-section">
+          <div class="section-label" id="sum-log-title">손님별 판정 기록</div>
+          <ul class="log-list" id="summary-log-list"></ul>
+        </div>
+
+        <div class="summary-actions">
+          <span class="best-record-note mono-num" id="sum-best-note">최고 시급 기록: 10,030원</span>
+          <button type="button" class="btn-primary" id="btn-summary-next">Day 2 출근하기</button>
+        </div>
+      </section>
+    </div>
+
+    <!-- 서류 확대 보기 모달 -->
+    <div
+      class="modal-backdrop"
+      id="doc-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+    >
+      <div class="modal-dialog">
+        <div class="modal-top">
+          <span class="modal-title" id="modal-title">서류 확대 보기</span>
+          <button type="button" class="btn-secondary" id="btn-close-modal">닫기</button>
+        </div>
+        <div class="modal-doc-wrap" id="modal-doc-body"></div>
+        <div class="modal-footer">
+          <span>글자와 숫자, 조건을 자세히 대조한 뒤 닫으세요.</span>
+          <span class="mono-num">ESC 닫기</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // =========================================================================
+      // [상단 설정 ASSETS]
+      // 아래 각 항목에 이미지 파일 경로('./images/...' 또는 'https://...')나 base64를 넣으면
+      // 자동으로 <img> 태그로 렌더링되며, 빈 문자열('')이거나 로드 실패 시 어두운 카드가 표시됩니다.
+      // =========================================================================
+      function svgToBase64(svg) {
+        const bytes = new TextEncoder().encode(svg.trim());
+        let binary = '';
+        for (let i = 0; i < bytes.length; i++) {
+          binary += String.fromCharCode(bytes[i]);
+        }
+        return 'data:image/svg+xml;base64,' + btoa(binary);
+      }
+
+      function makeSceneSvg({ bgTop, bgBottom, neon, hair, hairStyle, skin, outfit, accessory, counterItems, tag }) {
+        let extraHair = '';
+        if (hairStyle === 'bob') {
+          extraHair = `<path d="M148 54 Q180 28 212 54 L216 92 Q204 86 200 72 L160 72 Q156 86 144 92 Z" fill="${hair}"/>`;
+        } else if (hairStyle === 'long') {
+          extraHair = `<path d="M146 54 Q180 26 214 54 L220 106 L140 106 Z" fill="${hair}"/>`;
+        } else if (hairStyle === 'cap') {
+          extraHair = `<path d="M150 56 Q180 32 210 56 Z" fill="#1e293b"/><rect x="148" y="52" width="76" height="9" rx="4" fill="#0f172a"/>`;
+        } else {
+          extraHair = `<path d="M152 56 Q180 30 208 56 Q204 42 180 42 Q156 42 152 56 Z" fill="${hair}"/>`;
+        }
+
+        let accSvg = '';
+        if (accessory === 'tired') {
+          accSvg = `<path d="M166 72 Q171 75 176 72" stroke="#64748b" stroke-width="1.8" fill="none"/><path d="M184 72 Q189 75 194 72" stroke="#64748b" stroke-width="1.8" fill="none"/>`;
+        } else if (accessory === 'headphones') {
+          accSvg = `<path d="M148 66 Q148 30 180 30 Q212 30 212 66" stroke="#334155" stroke-width="5" fill="none"/><rect x="142" y="56" width="10" height="20" rx="4" fill="#0f172a"/><rect x="208" y="56" width="10" height="20" rx="4" fill="#0f172a"/>`;
+        } else if (accessory === 'lanyard') {
+          accSvg = `<path d="M168 96 L180 120 L192 96" stroke="#38bdf8" stroke-width="3" fill="none"/><rect x="174" y="114" width="12" height="8" rx="1.5" fill="#e2e8f0"/>`;
+        } else if (accessory === 'sweat') {
+          accSvg = `<path d="M204 58 Q208 66 204 70 Q200 66 204 58 Z" fill="#38bdf8"/>`;
+        } else if (accessory === 'watch') {
+          accSvg = `<rect x="122" y="106" width="22" height="10" rx="3" fill="#475569"/><circle cx="133" cy="111" r="4" fill="#f8fafc"/>`;
+        } else if (accessory === 'glasses') {
+          accSvg = `<rect x="163" y="59" width="14" height="10" rx="2" fill="none" stroke="#0f172a" stroke-width="2"/><rect x="183" y="59" width="14" height="10" rx="2" fill="none" stroke="#0f172a" stroke-width="2"/><line x1="177" y1="64" x2="183" y2="64" stroke="#0f172a" stroke-width="2"/>`;
+        }
+
+        return svgToBase64(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 156" width="360" height="156">
+            <defs>
+              <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stop-color="${bgTop}"/>
+                <stop offset="100%" stop-color="${bgBottom}"/>
+              </linearGradient>
+            </defs>
+            <rect width="360" height="156" fill="url(#bg)"/>
+            <rect x="16" y="14" width="84" height="72" rx="4" fill="#090e1a" stroke="#334155" stroke-width="1.5"/>
+            <line x1="16" y1="38" x2="100" y2="38" stroke="#1e293b" stroke-width="2"/>
+            <line x1="16" y1="62" x2="100" y2="62" stroke="#1e293b" stroke-width="2"/>
+            <circle cx="32" cy="28" r="4" fill="#38bdf8" opacity="0.6"/>
+            <circle cx="48" cy="28" r="4" fill="#f59e0b" opacity="0.6"/>
+            <circle cx="64" cy="28" r="4" fill="#10b981" opacity="0.6"/>
+            <rect x="260" y="14" width="84" height="72" rx="4" fill="#090e1a" stroke="#334155" stroke-width="1.5"/>
+            <rect x="272" y="24" width="60" height="10" rx="2" fill="${neon}" opacity="0.85"/>
+            <rect x="272" y="42" width="44" height="6" rx="2" fill="#334155"/>
+            <rect x="272" y="54" width="52" height="6" rx="2" fill="#334155"/>
+            <path d="M134 126 Q138 92 180 92 Q222 92 226 126 Z" fill="${outfit}"/>
+            ${extraHair}
+            <circle cx="180" cy="64" r="24" fill="${skin}"/>
+            <circle cx="171" cy="64" r="2.6" fill="#0f172a"/>
+            <circle cx="189" cy="64" r="2.6" fill="#0f172a"/>
+            <path d="M174 75 Q180 78 186 75" stroke="#7c2d12" stroke-width="2" fill="none" stroke-linecap="round"/>
+            ${hairStyle === 'cap' ? `<path d="M153 56 Q180 34 207 56 Z" fill="#1e293b"/><rect x="148" y="53" width="66" height="8" rx="4" fill="#0f172a"/>` : `<path d="M155 56 Q180 34 205 56 Q196 44 180 44 Q164 44 155 56 Z" fill="${hair}"/>`}
+            ${accSvg}
+            <rect x="0" y="118" width="360" height="38" fill="#1e293b"/>
+            <line x1="0" y1="118" x2="360" y2="118" stroke="#475569" stroke-width="2"/>
+            ${counterItems}
+            <rect x="14" y="128" width="110" height="20" rx="4" fill="#0f172a" stroke="#334155"/>
+            <text x="69" y="142" font-family="sans-serif" font-size="10" font-weight="700" fill="#e2e8f0" text-anchor="middle">${tag}</text>
+          </svg>
+        `);
+      }
+
+      function makeIdSvg({ name, rrn, birth, hair, outfit, glasses, accent, badgeText }) {
+        return svgToBase64(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" width="360" height="140">
+            <rect width="360" height="140" fill="#090e1a"/>
+            <rect x="34" y="10" width="292" height="120" rx="8" fill="#e0f2fe" stroke="#7dd3fc" stroke-width="2"/>
+            <rect x="34" y="10" width="292" height="24" rx="8" fill="${accent}"/>
+            <rect x="34" y="24" width="292" height="10" fill="${accent}"/>
+            <text x="50" y="27" font-family="sans-serif" font-size="11" font-weight="700" fill="#ffffff">대한민국 신분증</text>
+            <text x="310" y="27" font-family="monospace" font-size="10" font-weight="700" fill="#bae6fd" text-anchor="end">${badgeText}</text>
+            <rect x="50" y="44" width="64" height="74" rx="4" fill="#f8fafc" stroke="#94a3b8"/>
+            <path d="M58 116 Q62 94 82 94 Q102 94 106 116 Z" fill="${outfit}"/>
+            <circle cx="82" cy="74" r="14" fill="#fde68a"/>
+            <path d="M67 70 Q82 54 97 70 Z" fill="${hair}"/>
+            ${glasses ? `<rect x="71" y="70" width="9" height="6" rx="1.5" fill="none" stroke="#0f172a" stroke-width="1.5"/><rect x="84" y="70" width="9" height="6" rx="1.5" fill="none" stroke="#0f172a" stroke-width="1.5"/><line x1="80" y1="73" x2="84" y2="73" stroke="#0f172a" stroke-width="1.5"/>` : ''}
+            <text x="128" y="60" font-family="sans-serif" font-size="15" font-weight="700" fill="#0f172a">${name}</text>
+            <text x="128" y="80" font-family="monospace" font-size="12" font-weight="700" fill="#1e293b">${rrn}</text>
+            <text x="128" y="100" font-family="monospace" font-size="11" fill="#334155">출생: ${birth}</text>
+            <rect x="128" y="107" width="110" height="3" fill="#94a3b8"/>
+          </svg>
+        `);
+      }
+
+      function makeCouponSvg({ title, discount, expiry, condition, themeColor, badge, storeLabel = '한밤24 전용' }) {
+        return svgToBase64(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" width="360" height="140">
+            <rect width="360" height="140" fill="#090e1a"/>
+            <rect x="26" y="14" width="308" height="112" rx="10" fill="#fefce8" stroke="${themeColor}" stroke-width="2.5"/>
+            <rect x="26" y="14" width="96" height="112" rx="10" fill="${themeColor}"/>
+            <rect x="108" y="14" width="14" height="112" fill="${themeColor}"/>
+            <line x1="122" y1="18" x2="122" y2="122" stroke="#ffffff" stroke-width="2" stroke-dasharray="4 4"/>
+            <text x="74" y="58" font-family="monospace" font-size="18" font-weight="700" fill="#ffffff" text-anchor="middle">${discount}</text>
+            <text x="74" y="80" font-family="sans-serif" font-size="11" font-weight="700" fill="#fef08a" text-anchor="middle">${badge}</text>
+            <text x="74" y="100" font-family="sans-serif" font-size="9" font-weight="700" fill="#ffffff" text-anchor="middle">${storeLabel}</text>
+            <text x="140" y="42" font-family="sans-serif" font-size="13" font-weight="700" fill="#0f172a">${title}</text>
+            <text x="140" y="68" font-family="monospace" font-size="12" font-weight="700" fill="#b45309">유효기간: ${expiry}</text>
+            <text x="140" y="91" font-family="sans-serif" font-size="11" fill="#475569">조건: ${condition}</text>
+            <text x="140" y="112" font-family="sans-serif" font-size="10" font-weight="700" fill="${themeColor}">사용처: ${storeLabel}</text>
+          </svg>
+        `);
+      }
+
+      function makeReceiptSvg({ item1, price1, item2, price2, extraLine, total }) {
+        return svgToBase64(`
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 140" width="360" height="140">
+            <rect width="360" height="140" fill="#090e1a"/>
+            <rect x="52" y="8" width="256" height="124" rx="4" fill="#ffffff" stroke="#cbd5e1" stroke-width="1.5"/>
+            <text x="180" y="27" font-family="sans-serif" font-size="11" font-weight="700" fill="#0f172a" text-anchor="middle">한밤24 편의점 영수증 (2026.12.03)</text>
+            <line x1="66" y1="35" x2="294" y2="35" stroke="#94a3b8" stroke-dasharray="3 3"/>
+            <text x="70" y="54" font-family="sans-serif" font-size="11" fill="#1e293b">${item1}</text>
+            <text x="290" y="54" font-family="monospace" font-size="11" fill="#1e293b" text-anchor="end">${price1}</text>
+            ${item2 ? `<text x="70" y="73" font-family="sans-serif" font-size="11" fill="#1e293b">${item2}</text><text x="290" y="73" font-family="monospace" font-size="11" fill="#1e293b" text-anchor="end">${price2}</text>` : ''}
+            ${extraLine ? `<text x="70" y="92" font-family="sans-serif" font-size="10" fill="#64748b">${extraLine}</text>` : ''}
+            <line x1="66" y1="101" x2="294" y2="101" stroke="#0f172a" stroke-width="1.2"/>
+            <text x="70" y="119" font-family="sans-serif" font-size="12" font-weight="700" fill="#0f172a">결제 금액</text>
+            <text x="290" y="119" font-family="monospace" font-size="13" font-weight="700" fill="#0f172a" text-anchor="end">${total}</text>
+          </svg>
+        `);
+      }
+
+      const ASSETS = {
+        customers: {
+          c1: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#1e293b',
+            neon: '#10b981',
+            hair: '#1e293b',
+            hairStyle: 'short',
+            skin: '#fed7aa',
+            outfit: '#1e3a8a',
+            accessory: 'none',
+            tag: '소주 2병 + 새우깡',
+            counterItems: `
+              <rect x="236" y="88" width="14" height="32" rx="3" fill="#16a34a"/><rect x="239" y="81" width="8" height="8" fill="#15803d"/>
+              <rect x="255" y="88" width="14" height="32" rx="3" fill="#16a34a"/><rect x="258" y="81" width="8" height="8" fill="#15803d"/>
+              <rect x="278" y="92" width="28" height="28" rx="4" fill="#ea580c"/><rect x="283" y="99" width="18" height="10" rx="2" fill="#ffedd5"/>
+            `,
+          }),
+          c2: makeSceneSvg({
+            bgTop: '#111827',
+            bgBottom: '#1f2937',
+            neon: '#ef4444',
+            hair: '#0f172a',
+            hairStyle: 'cap',
+            skin: '#fde68a',
+            outfit: '#475569',
+            accessory: 'sweat',
+            tag: '소주 1병 + 담배 1갑',
+            counterItems: `
+              <rect x="242" y="88" width="14" height="32" rx="3" fill="#2563eb"/><rect x="245" y="81" width="8" height="8" fill="#1d4ed8"/>
+              <rect x="266" y="96" width="20" height="24" rx="2" fill="#e2e8f0" stroke="#64748b"/><rect x="266" y="102" width="20" height="5" fill="#0ea5e9"/>
+            `,
+          }),
+          c3: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#172554',
+            neon: '#38bdf8',
+            hair: '#3f2e21',
+            hairStyle: 'long',
+            skin: '#fed7aa',
+            outfit: '#334155',
+            accessory: 'lanyard',
+            tag: '도시락 + 생수',
+            counterItems: `
+              <rect x="236" y="98" width="44" height="22" rx="3" fill="#dc2626" stroke="#fca5a5"/><rect x="242" y="103" width="16" height="12" fill="#fef3c7"/><rect x="262" y="103" width="12" height="12" fill="#fde047"/>
+              <rect x="290" y="88" width="14" height="32" rx="4" fill="#bae6fd"/><rect x="293" y="83" width="8" height="5" fill="#0284c7"/>
+            `,
+          }),
+          c4: makeSceneSvg({
+            bgTop: '#18181b',
+            bgBottom: '#27272a',
+            neon: '#f59e0b',
+            hair: '#1f2937',
+            hairStyle: 'short',
+            skin: '#fde68a',
+            outfit: '#3f6212',
+            accessory: 'tired',
+            tag: '불닭 2개 + 삼각김밥',
+            counterItems: `
+              <polygon points="232,96 254,96 250,120 236,120" fill="#18181b" stroke="#ef4444"/><rect x="232" y="94" width="22" height="4" fill="#ef4444"/>
+              <polygon points="260,96 282,96 278,120 264,120" fill="#18181b" stroke="#ef4444"/><rect x="260" y="94" width="22" height="4" fill="#ef4444"/>
+              <polygon points="302,94 289,120 315,120" fill="#1e293b" stroke="#cbd5e1"/>
+            `,
+          }),
+          c5: makeSceneSvg({
+            bgTop: '#1e1b4b',
+            bgBottom: '#312e81',
+            neon: '#f43f5e',
+            hair: '#292524',
+            hairStyle: 'bob',
+            skin: '#fed7aa',
+            outfit: '#b45309',
+            accessory: 'none',
+            tag: '맥주 4캔 (박서연)',
+            counterItems: `
+              <rect x="234" y="92" width="14" height="28" rx="3" fill="#2563eb"/><rect x="250" y="92" width="14" height="28" rx="3" fill="#2563eb"/>
+              <rect x="266" y="92" width="14" height="28" rx="3" fill="#2563eb"/><rect x="282" y="92" width="14" height="28" rx="3" fill="#2563eb"/>
+              <rect x="234" y="102" width="62" height="6" fill="#f8fafc" opacity="0.85"/>
+            `,
+          }),
+          c6: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#1e293b',
+            neon: '#38bdf8',
+            hair: '#1e293b',
+            hairStyle: 'short',
+            skin: '#fde68a',
+            outfit: '#9f1239',
+            accessory: 'none',
+            tag: '담배 1갑 (07년생)',
+            counterItems: `
+              <rect x="252" y="93" width="22" height="27" rx="3" fill="#1d4ed8" stroke="#93c5fd"/>
+              <rect x="255" y="100" width="16" height="6" fill="#eff6ff"/>
+              <rect x="284" y="104" width="32" height="16" rx="2" fill="#e0f2fe" stroke="#7dd3fc"/>
+            `,
+          }),
+          c7: makeSceneSvg({
+            bgTop: '#0c0a09',
+            bgBottom: '#1c1917',
+            neon: '#f59e0b',
+            hair: '#27272a',
+            hairStyle: 'short',
+            skin: '#fed7aa',
+            outfit: '#1d4ed8',
+            accessory: 'headphones',
+            tag: '핫식스 + 사탕 (2,700원)',
+            counterItems: `
+              <rect x="250" y="92" width="14" height="28" rx="3" fill="#0284c7"/><rect x="250" y="100" width="14" height="6" fill="#facc15"/>
+              <circle cx="288" cy="96" r="8" fill="#ef4444"/><line x1="288" y1="104" x2="288" y2="120" stroke="#f8fafc" stroke-width="2.5"/>
+            `,
+          }),
+          c8: makeSceneSvg({
+            bgTop: '#171717',
+            bgBottom: '#262626',
+            neon: '#eab308',
+            hair: '#3f2e21',
+            hairStyle: 'long',
+            skin: '#fed7aa',
+            outfit: '#d6d3d1',
+            accessory: 'watch',
+            tag: '초콜릿 2개 + 우유 1개',
+            counterItems: `
+              <rect x="234" y="98" width="24" height="22" rx="3" fill="#ca8a04" stroke="#fef08a"/>
+              <rect x="262" y="98" width="24" height="22" rx="3" fill="#ca8a04" stroke="#fef08a"/>
+              <path d="M294 94 L308 94 L311 120 L291 120 Z" fill="#fde047"/><rect x="296" y="89" width="10" height="5" fill="#16a34a"/>
+            `,
+          }),
+          d2_1: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#1e293b',
+            neon: '#ef4444',
+            hair: '#0f172a',
+            hairStyle: 'short',
+            skin: '#fed7aa',
+            outfit: '#334155',
+            accessory: 'glasses',
+            tag: '소주 6병 (수량 확인)',
+            counterItems: `
+              <rect x="224" y="90" width="11" height="30" rx="2" fill="#16a34a"/><rect x="238" y="90" width="11" height="30" rx="2" fill="#16a34a"/>
+              <rect x="252" y="90" width="11" height="30" rx="2" fill="#16a34a"/><rect x="266" y="90" width="11" height="30" rx="2" fill="#16a34a"/>
+              <rect x="280" y="90" width="11" height="30" rx="2" fill="#16a34a"/><rect x="294" y="90" width="11" height="30" rx="2" fill="#16a34a"/>
+            `,
+          }),
+          d2_2: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#172554',
+            neon: '#10b981',
+            hair: '#1e293b',
+            hairStyle: 'short',
+            skin: '#fde68a',
+            outfit: '#047857',
+            accessory: 'none',
+            tag: '맥주 4캔 + 포카칩',
+            counterItems: `
+              <rect x="230" y="93" width="13" height="27" rx="3" fill="#2563eb"/><rect x="245" y="93" width="13" height="27" rx="3" fill="#2563eb"/>
+              <rect x="260" y="93" width="13" height="27" rx="3" fill="#2563eb"/><rect x="275" y="93" width="13" height="27" rx="3" fill="#2563eb"/>
+              <rect x="294" y="94" width="24" height="26" rx="4" fill="#0284c7"/>
+            `,
+          }),
+          d3_1: makeSceneSvg({
+            bgTop: '#1e1b4b',
+            bgBottom: '#1e293b',
+            neon: '#f59e0b',
+            hair: '#27272a',
+            hairStyle: 'short',
+            skin: '#fed7aa',
+            outfit: '#4338ca',
+            accessory: 'none',
+            tag: '컵밥 + 콜라 (타매장 쿠폰)',
+            counterItems: `
+              <rect x="244" y="94" width="32" height="26" rx="4" fill="#f97316"/><rect x="244" y="90" width="32" height="6" fill="#fed7aa"/>
+              <rect x="286" y="92" width="14" height="28" rx="3" fill="#dc2626"/>
+            `,
+          }),
+          d3_2: makeSceneSvg({
+            bgTop: '#0f172a',
+            bgBottom: '#1e293b',
+            neon: '#10b981',
+            hair: '#3f2e21',
+            hairStyle: 'bob',
+            skin: '#fde68a',
+            outfit: '#be185d',
+            accessory: 'none',
+            tag: '와인 1병 + 치즈 (한밤24)',
+            counterItems: `
+              <rect x="250" y="84" width="16" height="36" rx="4" fill="#581c87"/><rect x="254" y="76" width="8" height="9" fill="#3b0764"/>
+              <rect x="276" y="100" width="28" height="20" rx="3" fill="#fde047"/>
+            `,
+          }),
+          d3_3: makeSceneSvg({
+            bgTop: '#111827',
+            bgBottom: '#1e293b',
+            neon: '#38bdf8',
+            hair: '#1f2937',
+            hairStyle: 'short',
+            skin: '#fed7aa',
+            outfit: '#0369a1',
+            accessory: 'lanyard',
+            tag: '김밥 + 바나나우유',
+            counterItems: `
+              <rect x="244" y="102" width="38" height="18" rx="4" fill="#1e293b" stroke="#94a3b8"/>
+              <path d="M292 94 L306 94 L309 120 L289 120 Z" fill="#fde047"/><rect x="294" y="89" width="10" height="5" fill="#16a34a"/>
+            `,
+          }),
+        },
+        // 각 문제(손님)별 제출 서류 맞춤 이미지
+        customerDocs: {
+          c1: {
+            idCard: makeIdSvg({
+              name: '김민준',
+              rrn: '980412-1******',
+              birth: '1998.04.12',
+              hair: '#1e293b',
+              outfit: '#1e3a8a',
+              glasses: false,
+              accent: '#0369a1',
+              badgeText: '1998년생',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '참이슬 오리지널 x2',
+              price1: '3,800원',
+              item2: '새우깡 x1',
+              price2: '1,500원',
+              extraLine: '신용카드(김민준) · 할인 없음',
+              total: '5,300원',
+            }),
+          },
+          c2: {
+            idCard: makeIdSvg({
+              name: '이도현',
+              rrn: '090819-3******',
+              birth: '2009.08.19',
+              hair: '#0f172a',
+              outfit: '#475569',
+              glasses: false,
+              accent: '#1d4ed8',
+              badgeText: '2009년생',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '진로 소주 x1',
+              price1: '1,900원',
+              item2: '에쎄 체인지 x1',
+              price2: '4,500원',
+              extraLine: '현금 6,400원 제시',
+              total: '6,400원',
+            }),
+          },
+          c3: {
+            coupon: makeCouponSvg({
+              title: '야간 도시락 1,000원 할인권',
+              discount: '1,000원',
+              expiry: '~2026.12.31까지',
+              condition: '5,000원 이상 구매 시',
+              themeColor: '#059669',
+              badge: 'VALID',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '제육덮밥 도시락 x1',
+              price1: '5,500원',
+              item2: '백산수 500ml x1',
+              price2: '1,000원',
+              extraLine: '쿠폰 할인 -1,000원 (한지민)',
+              total: '5,500원',
+            }),
+          },
+          c4: {
+            idCard: makeIdSvg({
+              name: '정우성',
+              rrn: '940210-1******',
+              birth: '1994.02.10',
+              hair: '#1f2937',
+              outfit: '#3f6212',
+              glasses: false,
+              accent: '#0369a1',
+              badgeText: '1994년생',
+            }),
+            coupon: makeCouponSvg({
+              title: '11월 심야 라면 할인권',
+              discount: '1,000원',
+              expiry: '~2026.11.30까지',
+              condition: '3,000원 이상 구매 시',
+              themeColor: '#b45309',
+              badge: '11월권',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '불닭볶음면 큰컵 x2',
+              price1: '3,600원',
+              item2: '참치마요 삼각김밥 x1',
+              price2: '1,400원',
+              extraLine: '쿠폰 할인 -1,000원 (정우성)',
+              total: '4,000원',
+            }),
+          },
+          c5: {
+            idCard: makeIdSvg({
+              name: '최유진',
+              rrn: '011105-4******',
+              birth: '2001.11.05',
+              hair: '#7c2d12',
+              outfit: '#9333ea',
+              glasses: true,
+              accent: '#0f766e',
+              badgeText: '타인 명의',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '카스 캔맥주 500ml x4',
+              price1: '11,000원',
+              item2: '',
+              price2: '',
+              extraLine: '결제 카드 명의: 박서연',
+              total: '11,000원',
+            }),
+          },
+          c6: {
+            idCard: makeIdSvg({
+              name: '오하늘',
+              rrn: '070318-3******',
+              birth: '2007.03.18',
+              hair: '#1e293b',
+              outfit: '#9f1239',
+              glasses: false,
+              accent: '#0369a1',
+              badgeText: '2007년생',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '메비우스 스카이블루 x1',
+              price1: '4,500원',
+              item2: '',
+              price2: '',
+              extraLine: '체크카드(오하늘)',
+              total: '4,500원',
+            }),
+          },
+          c7: {
+            coupon: makeCouponSvg({
+              title: '심야 전품목 1,500원 할인권',
+              discount: '1,500원',
+              expiry: '~2026.12.20까지',
+              condition: '5,000원 이상 구매 시',
+              themeColor: '#4338ca',
+              badge: '5천원↑',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '핫식스 250ml x1',
+              price1: '2,200원',
+              item2: '츄파춥스 x1',
+              price2: '500원',
+              extraLine: '소계 2,700원 - 쿠폰 1,500원',
+              total: '1,200원',
+            }),
+          },
+          c8: {
+            receipt: makeReceiptSvg({
+              item1: '페레로로쉐 3입 x1',
+              price1: '3,500원',
+              item2: '바나나맛 우유 x1',
+              price2: '1,700원',
+              extraLine: '현금 5,200원 제시 (수량 확인)',
+              total: '5,200원',
+            }),
+          },
+          d2_1: {
+            idCard: makeIdSvg({
+              name: '문재현',
+              rrn: '950622-1******',
+              birth: '1995.06.22',
+              hair: '#0f172a',
+              outfit: '#334155',
+              glasses: true,
+              accent: '#0369a1',
+              badgeText: '1995년생',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '참이슬 후레쉬 x6',
+              price1: '11,400원',
+              item2: '',
+              price2: '',
+              extraLine: '신용카드(문재현) · 주류 6병',
+              total: '11,400원',
+            }),
+          },
+          d2_2: {
+            idCard: makeIdSvg({
+              name: '서강준',
+              rrn: '991012-1******',
+              birth: '1999.10.12',
+              hair: '#1e293b',
+              outfit: '#047857',
+              glasses: false,
+              accent: '#0369a1',
+              badgeText: '1999년생',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '테라 캔맥주 x4',
+              price1: '11,000원',
+              item2: '포카칩 오리지널 x1',
+              price2: '1,700원',
+              extraLine: '체크카드(서강준) · 주류 4캔',
+              total: '12,700원',
+            }),
+          },
+          d3_1: {
+            coupon: makeCouponSvg({
+              title: '야간 식사 1,000원 할인권',
+              discount: '1,000원',
+              expiry: '~2026.12.25까지',
+              condition: '4,000원 이상 구매 시',
+              themeColor: '#dc2626',
+              badge: '타매장',
+              storeLabel: '새벽25 마트 전용',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '참치마요 컵밥 x1',
+              price1: '4,200원',
+              item2: '코카콜라 355ml x1',
+              price2: '1,800원',
+              extraLine: '쿠폰 할인 -1,000원 (송태영)',
+              total: '5,000원',
+            }),
+          },
+          d3_2: {
+            idCard: makeIdSvg({
+              name: '배수지',
+              rrn: '020514-4******',
+              birth: '2002.05.14',
+              hair: '#3f2e21',
+              outfit: '#be185d',
+              glasses: false,
+              accent: '#0369a1',
+              badgeText: '2002년생',
+            }),
+            coupon: makeCouponSvg({
+              title: '심야 안주 1,000원 할인권',
+              discount: '1,000원',
+              expiry: '~2026.12.31까지',
+              condition: '8,000원 이상 구매 시',
+              themeColor: '#059669',
+              badge: '전용권',
+              storeLabel: '한밤24 전용',
+            }),
+            receipt: makeReceiptSvg({
+              item1: '미니 와인 375ml x1',
+              price1: '8,500원',
+              item2: '벨큐브 치즈 x1',
+              price2: '4,500원',
+              extraLine: '한밤24 쿠폰 -1,000원 (배수지)',
+              total: '12,000원',
+            }),
+          },
+          d3_3: {
+            receipt: makeReceiptSvg({
+              item1: '참치김밥 한줄 x1',
+              price1: '3,200원',
+              item2: '바나나맛 우유 x1',
+              price2: '1,700원',
+              extraLine: '신용카드(임시완) · 할인 없음',
+              total: '4,900원',
+            }),
+          },
+        },
+        documents: {
+          idCard: '',
+          coupon: '',
+          receipt: '',
+        },
+      };
+
+      // 기본 상수 및 localStorage 키 (기존 시급·벌금 규칙 유지)
+      const STORAGE_KEY_BEST_WAGE = 'night_mart_best_wage_v1';
+      const STORAGE_KEY_MUTED = 'night_mart_muted_v1';
+      const BASE_WAGE = 10030;
+      const MIN_WAGE = 7030;
+      const WAGE_UP = 1000;
+      const WAGE_DOWN = 1000;
+      const CORRECT_BONUS = 1000;
+      const WRONG_FINE = 3000;
+      const CUSTOMER_TIME_LIMIT = 30;
+      const TODAY_DATE = '2026.12.03';
+
+      // 일차별 누적 규칙 정의 (Day 1 -> Day 2 -> Day 3으로 1개씩 증가)
+      const DAY_DEFINITIONS = [
+        {
+          day: 1,
+          title: 'Day 1 · 기본 심야 검수',
+          subtitle: '기본 4대 수칙을 익히며 첫 야간 근무를 시작합니다.',
+          newRuleBanner: '',
+          rules: [
+            { text: '1. <strong>주류·담배 성인 확인</strong>: 2007년생 이상(2008년 이후 거절)', isNew: false },
+            { text: '2. <strong>본인 확인</strong>: 손님 이름과 신분증·결제 명의 일치', isNew: false },
+            { text: '3. <strong>쿠폰 조건</strong>: 유효기간(2026.12.03 이후) 및 최소 금액', isNew: false },
+            { text: '4. <strong>영수증 대조</strong>: 계산대 실제 물건 수량과 결제 금액 일치', isNew: false },
+          ],
+          customerIds: ['c1', 'c2', 'c3', 'c5'],
+        },
+        {
+          day: 2,
+          title: 'Day 2 · 주류 수량 단속 추가',
+          subtitle: '오늘부터 주류 1인 구매 수량 제한 수칙이 추가됩니다.',
+          newRuleBanner: 'Day 2 신규 규칙 추가: 주류는 1인당 최대 4병(캔)까지만 판매 가능합니다. (5개 이상 거절)',
+          rules: [
+            { text: '1. <strong>주류·담배 성인 확인</strong>: 2007년생 이상(2008년 이후 거절)', isNew: false },
+            { text: '2. <strong>본인 확인</strong>: 손님 이름과 신분증·결제 명의 일치', isNew: false },
+            { text: '3. <strong>쿠폰 조건</strong>: 유효기간(2026.12.03 이후) 및 최소 금액', isNew: false },
+            { text: '4. <strong>영수증 대조</strong>: 계산대 실제 물건 수량과 결제 금액 일치', isNew: false },
+            { text: '5. <strong>[신규] 주류 수량 제한</strong>: 1인당 최대 4병(캔)까지만 판매', isNew: true },
+          ],
+          customerIds: ['c4', 'c6', 'd2_1', 'd2_2'],
+        },
+        {
+          day: 3,
+          title: 'Day 3 · 타매장 쿠폰 차단 추가',
+          subtitle: '마지막 야간 근무입니다! 타매장 쿠폰 여부를 반드시 확인하세요.',
+          newRuleBanner: "Day 3 신규 규칙 추가: 할인 쿠폰 사용처가 '한밤24 전용'이 아닌 타매장 쿠폰은 모두 거절하세요.",
+          rules: [
+            { text: '1. <strong>주류·담배 성인 확인</strong>: 2007년생 이상(2008년 이후 거절)', isNew: false },
+            { text: '2. <strong>본인 확인</strong>: 손님 이름과 신분증·결제 명의 일치', isNew: false },
+            { text: '3. <strong>쿠폰 조건</strong>: 유효기간(2026.12.03 이후) 및 최소 금액', isNew: false },
+            { text: '4. <strong>영수증 대조</strong>: 계산대 실제 물건 수량과 결제 금액 일치', isNew: false },
+            { text: '5. <strong>주류 수량 제한</strong>: 1인당 최대 4병(캔)까지만 판매', isNew: false },
+            { text: "6. <strong>[신규] 전용 쿠폰</strong>: 사용처가 '한밤24 전용'인 쿠폰만 승인", isNew: true },
+          ],
+          customerIds: ['c7', 'c8', 'd3_1', 'd3_2', 'd3_3'],
+        },
+      ];
+
+      // 손님 시나리오 데이터 (기존 c1~c8 100% 보존 + Day 2/3 신규 손님 추가)
+      const BASE_CUSTOMERS = [
+        {
+          id: 'c1',
+          name: '김민준',
+          visitTime: '00:12 방문 · 단골 손님',
+          dialogue: '수고하십니다. 소주 두 병이랑 새우깡 하나 계산해주세요. 신분증 여기 있어요.',
+          items: [
+            { name: '참이슬 오리지널', qty: 2, unitPrice: 1900, restricted: true },
+            { name: '새우깡', qty: 1, unitPrice: 1500, restricted: false },
+          ],
+          idCard: {
+            presented: true,
+            holderName: '김민준',
+            birthDate: '1998.04.12',
+            note: '1998년생 · 만 28세',
+            status: '유효한 실물 주민등록증',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '김민준',
+            paymentMethod: '신용카드 결제',
+            lines: [
+              { label: '참이슬 오리지널 x2', amount: 3800 },
+              { label: '새우깡 x1', amount: 1500 },
+            ],
+            discount: 0,
+            paidAmount: 5300,
+          },
+          shouldApprove: true,
+          reason: '1998년생 성인 본인 신분증이 확인되었고, 영수증 품목과 결제 금액(5,300원)도 정확합니다.',
+          reactionApprove: '"네, 감사합니다. 수고하세요!"',
+          reactionReject: '"어? 저 98년생 성인이고 계산도 맞는데 왜 거절하세요?"',
+        },
+        {
+          id: 'c2',
+          name: '이도현',
+          visitTime: '00:29 방문 · 모자 눌러씀',
+          dialogue: '아저씨, 시험 끝나서 그러는데 소주 한 병이랑 담배 한 갑만 빨리 찍어주세요.',
+          items: [
+            { name: '진로 소주', qty: 1, unitPrice: 1900, restricted: true },
+            { name: '에쎄 체인지', qty: 1, unitPrice: 4500, restricted: true },
+          ],
+          idCard: {
+            presented: true,
+            holderName: '이도현',
+            birthDate: '2009.08.19',
+            note: '2009년생 · 미성년자',
+            status: '유효한 학생증/신분증',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '현금 결제',
+            paymentMethod: '현금 6,400원 제시',
+            lines: [
+              { label: '진로 소주 x1', amount: 1900 },
+              { label: '에쎄 체인지 x1', amount: 4500 },
+            ],
+            discount: 0,
+            paidAmount: 6400,
+          },
+          shouldApprove: false,
+          reason: '2009년생(미성년자)은 주류 및 담배를 구매할 수 없습니다. (성인 기준: 2007년생 이상)',
+          reactionApprove: '"오 예! 안 걸리고 뚫었다!"',
+          reactionReject: '"아 칫, 생일 지났다고 우겨볼 걸... 그냥 갈게요."',
+        },
+        {
+          id: 'c3',
+          name: '한지민',
+          visitTime: '00:48 방문 · 야근 후 귀가',
+          dialogue: '도시락이랑 생수 하나에 앱에서 받은 1,000원 할인 쿠폰 쓸게요.',
+          items: [
+            { name: '제육덮밥 도시락', qty: 1, unitPrice: 5500, restricted: false },
+            { name: '백산수 500ml', qty: 1, unitPrice: 1000, restricted: false },
+          ],
+          idCard: {
+            presented: false,
+            note: '일반 식품 구매로 신분증 확인 불필요',
+          },
+          coupon: {
+            title: '야간 도시락 1,000원 할인권',
+            expiry: '2026.12.31까지',
+            condition: '5,000원 이상 구매 시 · 한밤24 전용',
+            discountAmount: 1000,
+          },
+          receipt: {
+            cardHolder: '한지민',
+            paymentMethod: '체크카드 결제',
+            lines: [
+              { label: '제육덮밥 도시락 x1', amount: 5500 },
+              { label: '백산수 500ml x1', amount: 1000 },
+            ],
+            discount: 1000,
+            paidAmount: 5500,
+          },
+          shouldApprove: true,
+          reason: '구매 총액(6,500원)이 쿠폰 최소 조건(5,000원)을 넘고 유효기간도 남아 있으며 할인 후 금액(5,500원)이 일치합니다.',
+          reactionApprove: '"할인 적용 감사합니다! 좋은 밤 되세요."',
+          reactionReject: '"쿠폰 기간도 남았고 금액도 5천원 넘는데 왜 안 되나요?"',
+        },
+        {
+          id: 'c4',
+          name: '정우성',
+          visitTime: '01:05 방문 · 피곤해 보임',
+          dialogue: '불닭 두 개랑 삼각김밥 하나요. 저번 달에 받아둔 천 원 할인 쿠폰 적용해주세요.',
+          items: [
+            { name: '불닭볶음면 큰컵', qty: 2, unitPrice: 1800, restricted: false },
+            { name: '참치마요 삼각김밥', qty: 1, unitPrice: 1400, restricted: false },
+          ],
+          idCard: {
+            presented: true,
+            holderName: '정우성',
+            birthDate: '1994.02.10',
+            note: '1994년생 · 성인',
+            status: '유효한 실물 주민등록증',
+          },
+          coupon: {
+            title: '11월 심야 라면 1,000원 할인권',
+            expiry: '2026.11.30까지',
+            condition: '3,000원 이상 구매 시 사용 가능',
+            discountAmount: 1000,
+          },
+          receipt: {
+            cardHolder: '정우성',
+            paymentMethod: '신용카드 결제',
+            lines: [
+              { label: '불닭볶음면 큰컵 x2', amount: 3600 },
+              { label: '참치마요 삼각김밥 x1', amount: 1400 },
+            ],
+            discount: 1000,
+            paidAmount: 4000,
+          },
+          shouldApprove: false,
+          reason: '쿠폰 유효기간(2026.11.30까지)이 오늘 날짜(2026.12.03) 기준으로 이미 만료되었습니다.',
+          reactionApprove: '"기간 지난 건데 그냥 해주시네요, 개꿀!"',
+          reactionReject: '"에이, 3일 지났는데 좀 봐주지... 알겠어요, 제값 낼게요."',
+        },
+        {
+          id: 'c5',
+          name: '박서연',
+          visitTime: '01:24 방문 · 급히 들어옴',
+          dialogue: '맥주 4캔이요! 제 신분증을 집에 두고 와서 같이 온 친구 신분증 대신 가져왔어요. 어차피 둘 다 성인이잖아요.',
+          items: [{ name: '카스 캔맥주 500ml', qty: 4, unitPrice: 2750, restricted: true }],
+          idCard: {
+            presented: true,
+            holderName: '최유진 (타인 명의)',
+            birthDate: '2001.11.05',
+            note: '카드 명의(박서연)와 신분증 이름 불일치',
+            status: '타인 신분증 제시',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '박서연',
+            paymentMethod: '신용카드 결제 (박서연 명의)',
+            lines: [{ label: '카스 캔맥주 500ml x4', amount: 11000 }],
+            discount: 0,
+            paidAmount: 11000,
+          },
+          shouldApprove: false,
+          reason: '손님 본인(박서연)이 아닌 타인(최유진)의 신분증을 제시했습니다. 타인 신분증으로는 주류를 판매할 수 없습니다.',
+          reactionApprove: '"고마워요~ 친구 거라도 대충 통과되네요."',
+          reactionReject: '"아 진짜 깐깐하시네! 알았어요 안 사요!"',
+        },
+        {
+          id: 'c6',
+          name: '오하늘',
+          visitTime: '01:41 방문 · 대학생',
+          dialogue: '메비우스 스카이블루 한 갑 주세요. 저 2007년생이라 올해부터 구매 가능 맞죠?',
+          items: [{ name: '메비우스 스카이블루', qty: 1, unitPrice: 4500, restricted: true }],
+          idCard: {
+            presented: true,
+            holderName: '오하늘',
+            birthDate: '2007.03.18',
+            note: '2007년생 · 성인 기준 충족',
+            status: '유효한 모바일/실물 신분증',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '오하늘',
+            paymentMethod: '체크카드 결제',
+            lines: [{ label: '메비우스 스카이블루 x1', amount: 4500 }],
+            discount: 0,
+            paidAmount: 4500,
+          },
+          shouldApprove: true,
+          reason: '2007년생은 오늘 기준 성인(2007년생 이상) 조건을 충족하며 본인 신분증과 결제 금액도 정상입니다.',
+          reactionApprove: '"확인 감사합니다. 수고 많으세요!"',
+          reactionReject: '"저 2007년생 맞는데 수칙 다시 한 번 확인해주세요!"',
+        },
+        {
+          id: 'c7',
+          name: '강태오',
+          visitTime: '02:03 방문 · 이어폰 착용',
+          dialogue: '에너지드링크 하나랑 사탕 하나요. 여기 1,500원 할인 쿠폰 써서 1,200원만 결제할게요.',
+          items: [
+            { name: '핫식스 250ml', qty: 1, unitPrice: 2200, restricted: false },
+            { name: '츄파춥스', qty: 1, unitPrice: 500, restricted: false },
+          ],
+          idCard: {
+            presented: false,
+            note: '일반 음료·간식으로 신분증 확인 불필요',
+          },
+          coupon: {
+            title: '심야 전품목 1,500원 할인권',
+            expiry: '2026.12.20까지',
+            condition: '5,000원 이상 구매 시 · 한밤24 전용',
+            discountAmount: 1500,
+          },
+          receipt: {
+            cardHolder: '강태오',
+            paymentMethod: '간편결제 요청',
+            lines: [
+              { label: '핫식스 250ml x1', amount: 2200 },
+              { label: '츄파춥스 x1', amount: 500 },
+            ],
+            discount: 1500,
+            paidAmount: 1200,
+          },
+          shouldApprove: false,
+          reason: '쿠폰 최소 구매 조건은 5,000원 이상인데, 실제 구매 합계는 2,700원이라 쿠폰을 적용할 수 없습니다.',
+          reactionApprove: '"오, 조건 안 봤나 보네. 개이득!"',
+          reactionReject: '"아 5천원 이상이었구나. 그럼 그냥 정가로 계산할게요."',
+        },
+        {
+          id: 'c8',
+          name: '윤수빈',
+          visitTime: '02:18 방문 · 계산대 바쁘게 재촉',
+          dialogue: '초콜릿 두 개랑 우유 하나요. 영수증에 찍힌 5,200원 딱 맞춰 현금 드렸어요, 빨리 잔돈 확인 끝내주세요.',
+          items: [
+            { name: '페레로로쉐 3입', qty: 2, unitPrice: 3500, restricted: false },
+            { name: '바나나맛 우유', qty: 1, unitPrice: 1700, restricted: false },
+          ],
+          idCard: {
+            presented: false,
+            note: '일반 식품 구매로 신분증 확인 불필요',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '현금 결제',
+            paymentMethod: '현금 5,200원 제시',
+            lines: [
+              { label: '페레로로쉐 3입 x1 (수량 누락)', amount: 3500 },
+              { label: '바나나맛 우유 x1', amount: 1700 },
+            ],
+            discount: 0,
+            paidAmount: 5200,
+          },
+          shouldApprove: false,
+          reason: '카운터 위 실제 페레로로쉐는 2개(합계 8,700원)인데 영수증에는 1개만 찍혀 3,500원이 부족합니다.',
+          reactionApprove: '"하하, 하나 공짜로 챙겼네!"',
+          reactionReject: '"어머, 하나가 안 찍혔나요? 죄송해요, 마저 낼게요!"',
+        },
+        {
+          id: 'd2_1',
+          name: '문재현',
+          visitTime: '01:15 방문 · 회식 후 추가 구매',
+          dialogue: '집들이용으로 소주 6병 한 번에 결제할게요. 성인 신분증도 제 거 맞습니다.',
+          items: [{ name: '참이슬 후레쉬', qty: 6, unitPrice: 1900, restricted: true }],
+          idCard: {
+            presented: true,
+            holderName: '문재현',
+            birthDate: '1995.06.22',
+            note: '1995년생 · 본인 성인 확인',
+            status: '유효한 실물 주민등록증',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '문재현',
+            paymentMethod: '신용카드 결제',
+            lines: [{ label: '참이슬 후레쉬 x6', amount: 11400 }],
+            discount: 0,
+            paidAmount: 11400,
+          },
+          shouldApprove: false,
+          reason: 'Day 2 수칙 위반: 성인 본인이라도 주류는 1인당 최대 4병(캔)까지만 판매 가능합니다. (6병 요청)',
+          reactionApprove: '"오, 여긴 6병도 한 번에 팔아주네요!"',
+          reactionReject: '"아, 오늘부터 4병 제한이었구나. 4병만 살게요."',
+        },
+        {
+          id: 'd2_2',
+          name: '서강준',
+          visitTime: '01:36 방문 · 안주 챙김',
+          dialogue: '맥주 딱 4캔이랑 포카칩 하나요. 4캔까지가 제한 맞죠?',
+          items: [
+            { name: '테라 캔맥주', qty: 4, unitPrice: 2750, restricted: true },
+            { name: '포카칩 오리지널', qty: 1, unitPrice: 1700, restricted: false },
+          ],
+          idCard: {
+            presented: true,
+            holderName: '서강준',
+            birthDate: '1999.10.12',
+            note: '1999년생 · 성인 본인 확인',
+            status: '유효한 실물 주민등록증',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '서강준',
+            paymentMethod: '체크카드 결제',
+            lines: [
+              { label: '테라 캔맥주 x4', amount: 11000 },
+              { label: '포카칩 오리지널 x1', amount: 1700 },
+            ],
+            discount: 0,
+            paidAmount: 12700,
+          },
+          shouldApprove: true,
+          reason: '성인 본인 신분증과 주류 구매 한도(4캔 이하), 영수증 합계(12,700원)가 모두 규칙에 맞습니다.',
+          reactionApprove: '"네, 감사합니다! 수고하세요."',
+          reactionReject: '"4캔까지는 된다고 적혀 있는데 왜 거절하시나요?"',
+        },
+        {
+          id: 'd3_1',
+          name: '송태영',
+          visitTime: '02:27 방문 · 타매장 쿠폰 제시',
+          dialogue: '컵밥이랑 콜라 계산할게요. 길 건너 편의점 앱에서 받은 1,000원 쿠폰도 여기서 써주세요.',
+          items: [
+            { name: '참치마요 컵밥', qty: 1, unitPrice: 4200, restricted: false },
+            { name: '코카콜라 355ml', qty: 1, unitPrice: 1800, restricted: false },
+          ],
+          idCard: {
+            presented: false,
+            note: '일반 식품 구매로 신분증 확인 불필요',
+          },
+          coupon: {
+            title: '야간 식사 1,000원 할인권',
+            expiry: '2026.12.25까지',
+            condition: '4,000원 이상 구매 · 새벽25 마트 전용',
+            discountAmount: 1000,
+          },
+          receipt: {
+            cardHolder: '송태영',
+            paymentMethod: '신용카드 결제',
+            lines: [
+              { label: '참치마요 컵밥 x1', amount: 4200 },
+              { label: '코카콜라 355ml x1', amount: 1800 },
+            ],
+            discount: 1000,
+            paidAmount: 5000,
+          },
+          shouldApprove: false,
+          reason: "Day 3 수칙 위반: 우리 매장('한밤24 전용')이 아닌 타매장('새벽25 마트 전용') 쿠폰은 사용할 수 없습니다.",
+          reactionApprove: '"어라, 다른 가게 쿠폰인데 그냥 되네!"',
+          reactionReject: '"아, 헷갈려서 다른 편의점 쿠폰을 냈네요. 죄송합니다!"',
+        },
+        {
+          id: 'd3_2',
+          name: '배수지',
+          visitTime: '02:42 방문 · 한밤24 단골',
+          dialogue: '미니 와인 1병이랑 치즈 하나 살게요. 한밤24 전용 천 원 할인 쿠폰도 같이 써주세요.',
+          items: [
+            { name: '미니 와인 375ml', qty: 1, unitPrice: 8500, restricted: true },
+            { name: '벨큐브 치즈', qty: 1, unitPrice: 4500, restricted: false },
+          ],
+          idCard: {
+            presented: true,
+            holderName: '배수지',
+            birthDate: '2002.05.14',
+            note: '2002년생 · 만 24세 성인',
+            status: '유효한 실물 주민등록증',
+          },
+          coupon: {
+            title: '심야 안주 1,000원 할인권',
+            expiry: '2026.12.31까지',
+            condition: '8,000원 이상 구매 · 한밤24 전용',
+            discountAmount: 1000,
+          },
+          receipt: {
+            cardHolder: '배수지',
+            paymentMethod: '체크카드 결제',
+            lines: [
+              { label: '미니 와인 375ml x1', amount: 8500 },
+              { label: '벨큐브 치즈 x1', amount: 4500 },
+            ],
+            discount: 1000,
+            paidAmount: 12000,
+          },
+          shouldApprove: true,
+          reason: '성인 본인 신분증, 주류 수량(1병), 한밤24 전용 유효 쿠폰(13,000원 이상), 결제 금액(12,000원) 모두 완벽합니다.',
+          reactionApprove: '"늘 친절하게 계산해주셔서 감사해요!"',
+          reactionReject: '"쿠폰도 한밤24 전용이고 다 맞는데 왜 거절이죠?"',
+        },
+        {
+          id: 'd3_3',
+          name: '임시완',
+          visitTime: '02:55 방문 · 막차 전 야식',
+          dialogue: '김밥 한 줄이랑 바나나맛 우유 하나 주세요. 쿠폰 없이 바로 카드 결제할게요.',
+          items: [
+            { name: '참치김밥 한줄', qty: 1, unitPrice: 3200, restricted: false },
+            { name: '바나나맛 우유', qty: 1, unitPrice: 1700, restricted: false },
+          ],
+          idCard: {
+            presented: false,
+            note: '일반 식품 구매로 신분증 확인 불필요',
+          },
+          coupon: null,
+          receipt: {
+            cardHolder: '임시완',
+            paymentMethod: '신용카드 결제',
+            lines: [
+              { label: '참치김밥 한줄 x1', amount: 3200 },
+              { label: '바나나맛 우유 x1', amount: 1700 },
+            ],
+            discount: 0,
+            paidAmount: 4900,
+          },
+          shouldApprove: true,
+          reason: '일반 식품 정가 결제이며, 계산대 실제 물품 합계(4,900원)와 영수증 금액이 정확히 일치합니다.',
+          reactionApprove: '"감사합니다, 내일도 힘내세요!"',
+          reactionReject: '"물건이랑 영수증 금액이 정확히 4,900원인데 왜 거절하시죠?"',
+        },
+      ];
+
+      // 3단계 ②: Web Audio API 짧은 효과음 합성기 (별도 파일 없이 동작)
+      let audioCtx = null;
+
+      function getAudioContext() {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return null;
+        if (!audioCtx) {
+          audioCtx = new AudioCtx();
+        }
+        if (audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+        return audioCtx;
+      }
+
+      function playSound(type) {
+        if (gameState.muted) return;
+        const ctx = getAudioContext();
+        if (!ctx) return;
+
+        const now = ctx.currentTime;
+
+        if (type === 'correct') {
+          // 짧고 경쾌한 2음 상승 차임 (C5 -> E5)
+          [523.25, 659.25].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'triangle';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.07);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.07);
+            gain.gain.exponentialRampToValueAtTime(0.14, now + idx * 0.07 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.07 + 0.16);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.07);
+            osc.stop(now + idx * 0.07 + 0.17);
+          });
+        } else if (type === 'wrong') {
+          // 짧고 분명한 경고음 (A3 -> F3)
+          [220, 174.61].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sawtooth';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.09);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.09);
+            gain.gain.exponentialRampToValueAtTime(0.08, now + idx * 0.09 + 0.015);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.09 + 0.14);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.09);
+            osc.stop(now + idx * 0.09 + 0.15);
+          });
+        } else if (type === 'dayClear') {
+          [523.25, 659.25, 783.99].forEach((freq, idx) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(freq, now + idx * 0.08);
+            gain.gain.setValueAtTime(0.001, now + idx * 0.08);
+            gain.gain.exponentialRampToValueAtTime(0.12, now + idx * 0.08 + 0.02);
+            gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(now + idx * 0.08);
+            osc.stop(now + idx * 0.08 + 0.24);
+          });
+        }
+      }
+
+      // 3단계 ②: 화면 테두리 빛 연출
+      function triggerScreenGlow(isCorrect) {
+        el.screenGlow.classList.remove('glow-correct', 'glow-wrong');
+        void el.screenGlow.offsetWidth; // 동일 클래스 연속 재생을 위한 reflow
+        el.screenGlow.classList.add(isCorrect ? 'glow-correct' : 'glow-wrong');
+      }
+
+      // 게임 상태
+      const gameState = {
+        dayIndex: 0, // 0: Day 1, 1: Day 2, 2: Day 3
+        queue: [],
+        index: 0,
+        wage: BASE_WAGE,
+        balance: 0,
+        bestWage: loadBestWage(),
+        muted: loadMuted(),
+        locked: false,
+        dayLogs: [],
+        allLogs: [],
+        timeLeft: CUSTOMER_TIME_LIMIT,
+        customerTimer: null,
+        autoTimer: null,
+        countdownTimer: null,
+      };
+
+      // DOM 요소 캐시
+      const el = {
+        screenGlow: document.getElementById('screen-glow'),
+        playView: document.getElementById('play-view'),
+        summaryView: document.getElementById('summary-view'),
+        hudDay: document.getElementById('hud-day'),
+        hudProgress: document.getElementById('hud-progress'),
+        hudWage: document.getElementById('hud-wage'),
+        hudBalance: document.getElementById('hud-balance'),
+        hudBalanceWrap: document.getElementById('hud-balance-wrap'),
+        hudBestWage: document.getElementById('hud-best-wage'),
+        btnMute: document.getElementById('btn-mute'),
+        rulesTitle: document.getElementById('rules-title'),
+        rulesGrid: document.getElementById('rules-grid'),
+        timerBlock: document.getElementById('timer-block'),
+        timerStatus: document.getElementById('timer-status'),
+        timerSeconds: document.getElementById('timer-seconds'),
+        timerFill: document.getElementById('timer-fill'),
+        customerOrderNo: document.getElementById('customer-order-no'),
+        customerAssetSlot: document.getElementById('customer-asset-slot'),
+        customerName: document.getElementById('customer-name'),
+        customerMeta: document.getElementById('customer-meta'),
+        customerDialogue: document.getElementById('customer-dialogue'),
+        basketList: document.getElementById('basket-list'),
+        basketTotal: document.getElementById('basket-total'),
+        docId: document.getElementById('doc-id'),
+        docCoupon: document.getElementById('doc-coupon'),
+        docReceipt: document.getElementById('doc-receipt'),
+        feedbackBox: document.getElementById('feedback-box'),
+        feedbackTitle: document.getElementById('feedback-title'),
+        feedbackDelta: document.getElementById('feedback-delta'),
+        feedbackReason: document.getElementById('feedback-reason'),
+        feedbackReaction: document.getElementById('feedback-reaction'),
+        autoNextText: document.getElementById('auto-next-text'),
+        btnNextNow: document.getElementById('btn-next-now'),
+        actionBar: document.getElementById('action-bar'),
+        btnReject: document.getElementById('btn-reject'),
+        btnApprove: document.getElementById('btn-approve'),
+        btnHeaderRestart: document.getElementById('btn-header-restart'),
+        docModal: document.getElementById('doc-modal'),
+        modalTitle: document.getElementById('modal-title'),
+        modalDocBody: document.getElementById('modal-doc-body'),
+        btnCloseModal: document.getElementById('btn-close-modal'),
+        summaryTitle: document.getElementById('summary-title'),
+        summarySubtitle: document.getElementById('summary-subtitle'),
+        sumFinalWage: document.getElementById('sum-final-wage'),
+        sumAccuracyLabel: document.getElementById('sum-accuracy-label'),
+        sumAccuracy: document.getElementById('sum-accuracy'),
+        sumBalance: document.getElementById('sum-balance'),
+        sumTotalPay: document.getElementById('sum-total-pay'),
+        nextRuleBanner: document.getElementById('next-rule-banner'),
+        sumLogTitle: document.getElementById('sum-log-title'),
+        sumLogList: document.getElementById('summary-log-list'),
+        sumBestNote: document.getElementById('sum-best-note'),
+        btnSummaryNext: document.getElementById('btn-summary-next'),
+      };
+
+      function loadBestWage() {
+        try {
+          const saved = Number(localStorage.getItem(STORAGE_KEY_BEST_WAGE));
+          return Number.isFinite(saved) && saved >= BASE_WAGE ? saved : BASE_WAGE;
+        } catch {
+          return BASE_WAGE;
+        }
+      }
+
+      function saveBestWage(wage) {
+        if (wage > gameState.bestWage) {
+          gameState.bestWage = wage;
+          try {
+            localStorage.setItem(STORAGE_KEY_BEST_WAGE, String(wage));
+          } catch {
+            // localStorage 접근 불가 환경에서는 메모리 값만 유지
+          }
+        }
+      }
+
+      function loadMuted() {
+        try {
+          return localStorage.getItem(STORAGE_KEY_MUTED) === 'true';
+        } catch {
+          return false;
+        }
+      }
+
+      function toggleMute() {
+        gameState.muted = !gameState.muted;
+        try {
+          localStorage.setItem(STORAGE_KEY_MUTED, String(gameState.muted));
+        } catch {
+          // 무시
+        }
+        renderMuteButton();
+      }
+
+      function renderMuteButton() {
+        el.btnMute.textContent = gameState.muted ? '음소거 됨' : '효과음 ON';
+        el.btnMute.setAttribute('aria-pressed', String(gameState.muted));
+        el.btnMute.classList.toggle('is-muted', gameState.muted);
+      }
+
+      function formatWon(amount, withSign = false) {
+        const absStr = Math.abs(amount).toLocaleString('ko-KR') + '원';
+        if (!withSign) return amount < 0 ? '-' + absStr : absStr;
+        if (amount > 0) return '+' + absStr;
+        if (amount < 0) return '-' + absStr;
+        return '0원';
+      }
+
+      function shuffleList(list) {
+        const arr = list.map((item) => ({ ...item }));
+        for (let i = arr.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [arr[i], arr[j]] = [arr[j], arr[i]];
+        }
+        return arr;
+      }
+
+      function clearPendingTimers() {
+        if (gameState.customerTimer) {
+          clearInterval(gameState.customerTimer);
+          gameState.customerTimer = null;
+        }
+        if (gameState.autoTimer) {
+          clearTimeout(gameState.autoTimer);
+          gameState.autoTimer = null;
+        }
+        if (gameState.countdownTimer) {
+          clearInterval(gameState.countdownTimer);
+          gameState.countdownTimer = null;
+        }
+      }
+
+      function populateAssetSlot(container, { src, alt, monogram, caption }) {
+        container.innerHTML = '';
+
+        const renderDarkCard = () => {
+          container.innerHTML = '';
+          const fallback = document.createElement('div');
+          fallback.className = 'dark-card-fallback';
+
+          const mono = document.createElement('span');
+          mono.className = 'dark-card-monogram';
+          mono.textContent = monogram;
+
+          const sub = document.createElement('span');
+          sub.className = 'dark-card-caption';
+          sub.textContent = caption;
+
+          fallback.appendChild(mono);
+          fallback.appendChild(sub);
+          container.appendChild(fallback);
+        };
+
+        const trimmed = typeof src === 'string' ? src.trim() : '';
+        if (!trimmed) {
+          renderDarkCard();
+          return;
+        }
+
+        const img = document.createElement('img');
+        img.className = 'asset-img';
+        img.src = trimmed;
+        img.alt = alt;
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error', renderDarkCard);
+        container.appendChild(img);
+      }
+
+      function updateTimerDisplay() {
+        const ratio = Math.max(0, Math.min(1, gameState.timeLeft / CUSTOMER_TIME_LIMIT));
+        el.timerSeconds.textContent = `${gameState.timeLeft.toFixed(1)}초`;
+        el.timerFill.style.transform = `scaleX(${ratio})`;
+
+        el.timerBlock.classList.remove('warning', 'timeout');
+        if (gameState.timeLeft <= 0) {
+          el.timerBlock.classList.add('timeout');
+          el.timerStatus.textContent = '시간 초과';
+        } else if (gameState.timeLeft <= 7) {
+          el.timerBlock.classList.add('warning');
+          el.timerStatus.textContent = '시간 임박';
+        } else {
+          el.timerStatus.textContent = gameState.locked ? '판정 완료' : '응대 중';
+        }
+      }
+
+      function startCustomerTimer() {
+        if (gameState.customerTimer) {
+          clearInterval(gameState.customerTimer);
+          gameState.customerTimer = null;
+        }
+        gameState.timeLeft = CUSTOMER_TIME_LIMIT;
+        updateTimerDisplay();
+
+        gameState.customerTimer = setInterval(() => {
+          if (gameState.locked) return;
+          gameState.timeLeft = Math.max(0, Number((gameState.timeLeft - 0.1).toFixed(1)));
+          updateTimerDisplay();
+
+          if (gameState.timeLeft <= 0) {
+            clearInterval(gameState.customerTimer);
+            gameState.customerTimer = null;
+            handleTimeout();
+          }
+        }, 100);
+      }
+
+      function renderDayRules() {
+        const dayConfig = DAY_DEFINITIONS[gameState.dayIndex];
+        el.rulesTitle.textContent = `${dayConfig.title} · 오늘의 근무 규칙`;
+        el.rulesGrid.innerHTML = '';
+        dayConfig.rules.forEach((rule) => {
+          const span = document.createElement('span');
+          span.className = rule.isNew ? 'rule-item is-new' : 'rule-item';
+          span.innerHTML = rule.text;
+          el.rulesGrid.appendChild(span);
+        });
+      }
+
+      function startDay(dayIndex) {
+        clearPendingTimers();
+        closeDocModal();
+        gameState.dayIndex = dayIndex;
+        const dayConfig = DAY_DEFINITIONS[dayIndex];
+        const dayCustomers = dayConfig.customerIds
+          .map((id) => BASE_CUSTOMERS.find((c) => c.id === id))
+          .filter(Boolean);
+
+        // Day 1은 c1을 첫 손님으로 유지하고 나머지를 섞어 학습 흐름 보호
+        if (dayIndex === 0 && dayCustomers.length > 1) {
+          const [first, ...rest] = dayCustomers;
+          gameState.queue = [{ ...first }, ...shuffleList(rest)];
+        } else {
+          gameState.queue = shuffleList(dayCustomers);
+        }
+
+        gameState.index = 0;
+        gameState.dayLogs = [];
+        gameState.locked = false;
+
+        el.summaryView.classList.remove('visible');
+        el.playView.classList.remove('hidden');
+        renderDayRules();
+        renderHud();
+        renderCustomer();
+      }
+
+      function initGame() {
+        gameState.wage = BASE_WAGE;
+        gameState.balance = 0;
+        gameState.allLogs = [];
+        renderMuteButton();
+        startDay(0);
+      }
+
+      function renderHud() {
+        const total = gameState.queue.length;
+        const currentNo = Math.min(gameState.index + 1, total);
+        el.hudDay.textContent = `Day ${gameState.dayIndex + 1} / ${DAY_DEFINITIONS.length}`;
+        el.hudProgress.textContent = `${currentNo} / ${total}`;
+        el.hudWage.textContent = formatWon(gameState.wage);
+        el.hudBalance.textContent = formatWon(gameState.balance, true);
+        el.hudBestWage.textContent = formatWon(gameState.bestWage);
+
+        el.hudBalanceWrap.classList.remove('positive', 'negative');
+        if (gameState.balance > 0) el.hudBalanceWrap.classList.add('positive');
+        if (gameState.balance < 0) el.hudBalanceWrap.classList.add('negative');
+      }
+
+      function renderCustomer() {
+        const customer = gameState.queue[gameState.index];
+        if (!customer) {
+          showDaySummary();
+          return;
+        }
+
+        closeDocModal();
+        gameState.locked = false;
+        el.btnApprove.disabled = false;
+        el.btnReject.disabled = false;
+        el.actionBar.classList.remove('is-hidden');
+        el.feedbackBox.classList.remove('visible', 'correct', 'wrong');
+
+        // 좌측 손님 정보 렌더링
+        const orderStr = String(gameState.index + 1).padStart(2, '0');
+        el.customerOrderNo.textContent = `Day ${gameState.dayIndex + 1} · 대기 #${orderStr}`;
+        el.customerName.textContent = customer.name;
+        el.customerMeta.textContent = customer.visitTime;
+        el.customerDialogue.textContent = `"${customer.dialogue}"`;
+
+        populateAssetSlot(el.customerAssetSlot, {
+          src: ASSETS.customers[customer.id],
+          alt: `${customer.name} 손님 모습`,
+          monogram: customer.name,
+          caption: `${customer.visitTime} · 카운터 대기`,
+        });
+
+        // 계산대 위 실제 물건 렌더링
+        el.basketList.innerHTML = '';
+        let realTotal = 0;
+        customer.items.forEach((item) => {
+          const lineSum = item.qty * item.unitPrice;
+          realTotal += lineSum;
+
+          const li = document.createElement('li');
+          li.className = 'basket-item';
+
+          const left = document.createElement('div');
+          left.className = 'basket-item-name';
+
+          const title = document.createElement('span');
+          title.textContent = `${item.name} × ${item.qty}`;
+
+          const note = document.createElement('span');
+          note.className = item.restricted ? 'basket-item-note restricted' : 'basket-item-note';
+          note.textContent = item.restricted
+            ? `연령제한 품목 · 단가 ${formatWon(item.unitPrice)}`
+            : `일반 품목 · 단가 ${formatWon(item.unitPrice)}`;
+
+          left.appendChild(title);
+          left.appendChild(note);
+
+          const price = document.createElement('strong');
+          price.className = 'mono-num';
+          price.textContent = formatWon(lineSum);
+
+          li.appendChild(left);
+          li.appendChild(price);
+          el.basketList.appendChild(li);
+        });
+        el.basketTotal.textContent = formatWon(realTotal);
+
+        buildIdDocument(el.docId, customer.idCard, false, customer.id);
+        buildCouponDocument(el.docCoupon, customer.coupon, false, customer.id);
+        buildReceiptDocument(el.docReceipt, customer.receipt, false, customer.id);
+
+        renderHud();
+        startCustomerTimer();
+      }
+
+      function buildIdDocument(targetEl, idCard, isZoomed, customerId) {
+        targetEl.className = 'doc-card';
+        const header = `
+          <div class="doc-header">
+            <span class="doc-type">주민등록증</span>
+            <span class="doc-zoom-hint">${isZoomed ? '확대 보기' : '클릭하여 확대'}</span>
+          </div>
+        `;
+
+        const slotClass = isZoomed ? 'asset-slot zoom-visual' : 'asset-slot doc-visual';
+        const mediaHtml = `<div class="${slotClass}" data-doc-media="idCard"></div>`;
+
+        if (!idCard || !idCard.presented) {
+          targetEl.classList.add('empty-doc');
+          targetEl.innerHTML = `
+            ${header}
+            ${mediaHtml}
+            <div class="doc-empty-body">
+              <div class="doc-type">신분증 미제출</div>
+              <p style="font-size: 0.82rem;">${idCard?.note || '연령 제한 품목이 없어 신분증을 확인하지 않습니다.'}</p>
+            </div>
+          `;
+        } else {
+          targetEl.innerHTML = `
+            ${header}
+            ${mediaHtml}
+            <div class="doc-fields">
+              <div class="doc-field">
+                <span class="doc-field-label">성명</span>
+                <span class="doc-field-value">${idCard.holderName}</span>
+              </div>
+              <div class="doc-field">
+                <span class="doc-field-label">생년월일</span>
+                <span class="doc-field-value mono-num">${idCard.birthDate}</span>
+              </div>
+              <hr class="doc-divider" />
+              <div class="doc-field">
+                <span class="doc-field-label">확인 사항</span>
+                <span class="doc-field-value">${idCard.note}</span>
+              </div>
+              <div class="doc-field">
+                <span class="doc-field-label">제시 상태</span>
+                <span class="doc-field-value">${idCard.status}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const slot = targetEl.querySelector('[data-doc-media="idCard"]');
+        if (slot) {
+          const docSrc =
+            idCard && idCard.presented
+              ? ASSETS.customerDocs?.[customerId]?.idCard || ASSETS.documents.idCard
+              : '';
+          populateAssetSlot(slot, {
+            src: docSrc,
+            alt: '제출된 신분증 이미지',
+            monogram: 'ID',
+            caption: '신분증 서류 카드',
+          });
+        }
+      }
+
+      function buildCouponDocument(targetEl, coupon, isZoomed, customerId) {
+        targetEl.className = 'doc-card';
+        const header = `
+          <div class="doc-header">
+            <span class="doc-type">할인 쿠폰</span>
+            <span class="doc-zoom-hint">${isZoomed ? '확대 보기' : '클릭하여 확대'}</span>
+          </div>
+        `;
+
+        const slotClass = isZoomed ? 'asset-slot zoom-visual' : 'asset-slot doc-visual';
+        const mediaHtml = `<div class="${slotClass}" data-doc-media="coupon"></div>`;
+
+        if (!coupon) {
+          targetEl.classList.add('empty-doc');
+          targetEl.innerHTML = `
+            ${header}
+            ${mediaHtml}
+            <div class="doc-empty-body">
+              <div class="doc-type">할인 쿠폰 없음</div>
+              <p style="font-size: 0.82rem;">일반 정가로 계산하는 손님입니다.</p>
+            </div>
+          `;
+        } else {
+          targetEl.innerHTML = `
+            ${header}
+            ${mediaHtml}
+            <div class="doc-fields">
+              <div class="doc-field">
+                <span class="doc-field-label">쿠폰명</span>
+                <span class="doc-field-value">${coupon.title}</span>
+              </div>
+              <div class="doc-field">
+                <span class="doc-field-label">유효기간 (오늘 ${TODAY_DATE})</span>
+                <span class="doc-field-value mono-num">${coupon.expiry}</span>
+              </div>
+              <hr class="doc-divider" />
+              <div class="doc-field">
+                <span class="doc-field-label">사용 조건</span>
+                <span class="doc-field-value">${coupon.condition}</span>
+              </div>
+              <div class="doc-field">
+                <span class="doc-field-label">할인 금액</span>
+                <span class="doc-field-value mono-num">-${formatWon(coupon.discountAmount)}</span>
+              </div>
+            </div>
+          `;
+        }
+
+        const slot = targetEl.querySelector('[data-doc-media="coupon"]');
+        if (slot) {
+          const docSrc = coupon
+            ? ASSETS.customerDocs?.[customerId]?.coupon || ASSETS.documents.coupon
+            : '';
+          populateAssetSlot(slot, {
+            src: docSrc,
+            alt: '제출된 할인 쿠폰 이미지',
+            monogram: 'CPN',
+            caption: '할인 쿠폰 카드',
+          });
+        }
+      }
+
+      function buildReceiptDocument(targetEl, receipt, isZoomed, customerId) {
+        targetEl.className = 'doc-card receipt-style';
+        const header = `
+          <div class="doc-header">
+            <span class="doc-type">계산 영수증</span>
+            <span class="doc-zoom-hint">${isZoomed ? '확대 보기' : '클릭하여 확대'}</span>
+          </div>
+        `;
+
+        const slotClass = isZoomed ? 'asset-slot zoom-visual' : 'asset-slot doc-visual';
+        const mediaHtml = `<div class="${slotClass}" data-doc-media="receipt"></div>`;
+
+        const subTotal = receipt.lines.reduce((acc, row) => acc + row.amount, 0);
+        const linesHtml = receipt.lines
+          .map(
+            (row) => `
+            <div class="receipt-line">
+              <span>${row.label}</span>
+              <span class="mono-num">${formatWon(row.amount)}</span>
+            </div>
+          `
+          )
+          .join('');
+
+        const discountHtml =
+          receipt.discount > 0
+            ? `<div class="receipt-line"><span>쿠폰 할인</span><span class="mono-num">-${formatWon(receipt.discount)}</span></div>`
+            : '';
+
+        targetEl.innerHTML = `
+          ${header}
+          ${mediaHtml}
+          <div class="doc-fields">
+            <div class="doc-field">
+              <span class="doc-field-label">결제 수단 / 명의</span>
+              <span class="doc-field-value">${receipt.paymentMethod}</span>
+            </div>
+            <hr class="doc-divider" />
+            <div class="receipt-lines">
+              ${linesHtml}
+              <div class="receipt-line" style="color: var(--ink-muted);">
+                <span>찍힌 소계</span>
+                <span class="mono-num">${formatWon(subTotal)}</span>
+              </div>
+              ${discountHtml}
+              <div class="receipt-line total">
+                <span>결제 제시 금액</span>
+                <span class="mono-num">${formatWon(receipt.paidAmount)}</span>
+              </div>
+            </div>
+          </div>
+        `;
+
+        const slot = targetEl.querySelector('[data-doc-media="receipt"]');
+        if (slot) {
+          const docSrc = ASSETS.customerDocs?.[customerId]?.receipt || ASSETS.documents.receipt;
+          populateAssetSlot(slot, {
+            src: docSrc,
+            alt: '계산 영수증 이미지',
+            monogram: 'RCPT',
+            caption: '영수증 카드',
+          });
+        }
+      }
+
+      function openDocModal(docType) {
+        const customer = gameState.queue[gameState.index];
+        if (!customer) return;
+
+        el.modalDocBody.innerHTML = '';
+        const card = document.createElement('div');
+
+        if (docType === 'id') {
+          el.modalTitle.textContent = `${customer.name} 손님 — 신분증 확대`;
+          buildIdDocument(card, customer.idCard, true, customer.id);
+        } else if (docType === 'coupon') {
+          el.modalTitle.textContent = `${customer.name} 손님 — 할인 쿠폰 확대`;
+          buildCouponDocument(card, customer.coupon, true, customer.id);
+        } else if (docType === 'receipt') {
+          el.modalTitle.textContent = `${customer.name} 손님 — 계산 영수증 확대`;
+          buildReceiptDocument(card, customer.receipt, true, customer.id);
+        }
+
+        el.modalDocBody.appendChild(card);
+        el.docModal.classList.add('open');
+        el.btnCloseModal.focus();
+      }
+
+      function closeDocModal() {
+        el.docModal.classList.remove('open');
+        el.modalDocBody.innerHTML = '';
+      }
+
+      function handleJudgment(playerApproved) {
+        if (gameState.locked) return;
+        const customer = gameState.queue[gameState.index];
+        if (!customer) return;
+
+        closeDocModal();
+        clearPendingTimers();
+        gameState.locked = true;
+        el.btnApprove.disabled = true;
+        el.btnReject.disabled = true;
+        el.actionBar.classList.add('is-hidden');
+        updateTimerDisplay();
+
+        const isCorrect = playerApproved === customer.shouldApprove;
+        const prevWage = gameState.wage;
+
+        if (isCorrect) {
+          gameState.wage += WAGE_UP;
+          gameState.balance += CORRECT_BONUS;
+          saveBestWage(gameState.wage);
+        } else {
+          gameState.wage = Math.max(MIN_WAGE, gameState.wage - WAGE_DOWN);
+          gameState.balance -= WRONG_FINE;
+        }
+
+        // 3단계 ②: 화면 테두리 빛 + 짧은 효과음
+        triggerScreenGlow(isCorrect);
+        playSound(isCorrect ? 'correct' : 'wrong');
+
+        const wageDiff = gameState.wage - prevWage;
+        const reaction = playerApproved ? customer.reactionApprove : customer.reactionReject;
+
+        const entry = {
+          day: gameState.dayIndex + 1,
+          name: customer.name,
+          playerChoice: playerApproved ? '승인' : '거절',
+          isCorrect,
+          reason: customer.reason,
+        };
+        gameState.dayLogs.push(entry);
+        gameState.allLogs.push(entry);
+
+        renderHud();
+
+        el.feedbackBox.classList.remove('correct', 'wrong');
+        el.feedbackBox.classList.add('visible', isCorrect ? 'correct' : 'wrong');
+
+        el.feedbackTitle.textContent = isCorrect
+          ? `정답! (${playerApproved ? '승인' : '거절'} 판정 성공)`
+          : `오답! (${playerApproved ? '승인' : '거절'} 실수 · ${
+              customer.shouldApprove ? '승인해야 함' : '거절해야 함'
+            })`;
+
+        el.feedbackDelta.textContent = isCorrect
+          ? `시급 ${formatWon(prevWage)} → ${formatWon(gameState.wage)} (${formatWon(wageDiff, true)}) · 수당 +${formatWon(CORRECT_BONUS)}`
+          : `시급 ${formatWon(prevWage)} → ${formatWon(gameState.wage)} (${formatWon(wageDiff, true)}) · 벌금 -${formatWon(WRONG_FINE)}`;
+
+        el.feedbackReason.textContent = `사유: ${customer.reason}`;
+        el.feedbackReaction.textContent = `${customer.name}: ${reaction}`;
+
+        scheduleNextCustomer();
+      }
+
+      function handleTimeout() {
+        if (gameState.locked) return;
+        const customer = gameState.queue[gameState.index];
+        if (!customer) return;
+
+        closeDocModal();
+        clearPendingTimers();
+        gameState.locked = true;
+        el.btnApprove.disabled = true;
+        el.btnReject.disabled = true;
+        el.actionBar.classList.add('is-hidden');
+        updateTimerDisplay();
+
+        const prevWage = gameState.wage;
+        gameState.wage = Math.max(MIN_WAGE, gameState.wage - WAGE_DOWN);
+        gameState.balance -= WRONG_FINE;
+        const wageDiff = gameState.wage - prevWage;
+
+        triggerScreenGlow(false);
+        playSound('wrong');
+
+        const entry = {
+          day: gameState.dayIndex + 1,
+          name: customer.name,
+          playerChoice: '시간 초과',
+          isCorrect: false,
+          reason: `제한 시간(${CUSTOMER_TIME_LIMIT}초) 초과 · 원래 기준: ${customer.reason}`,
+        };
+        gameState.dayLogs.push(entry);
+        gameState.allLogs.push(entry);
+
+        renderHud();
+
+        el.feedbackBox.classList.remove('correct', 'wrong');
+        el.feedbackBox.classList.add('visible', 'wrong');
+        el.feedbackTitle.textContent = `시간 초과! (${CUSTOMER_TIME_LIMIT}초 내 판정 실패)`;
+        el.feedbackDelta.textContent = `시급 ${formatWon(prevWage)} → ${formatWon(gameState.wage)} (${formatWon(wageDiff, true)}) · 벌금 -${formatWon(WRONG_FINE)}`;
+        el.feedbackReason.textContent = `원래 판정 사유: ${customer.reason}`;
+        el.feedbackReaction.textContent = `${customer.name}: "계산이 왜 이렇게 오래 걸려요? 그냥 갈게요!"`;
+
+        scheduleNextCustomer();
+      }
+
+      function scheduleNextCustomer() {
+        let secondsLeft = 2.4;
+        el.autoNextText.textContent = `${secondsLeft.toFixed(1)}초 후 다음 손님`;
+
+        gameState.countdownTimer = setInterval(() => {
+          secondsLeft = Math.max(0, secondsLeft - 0.1);
+          el.autoNextText.textContent = `${secondsLeft.toFixed(1)}초 후 다음 손님`;
+        }, 100);
+
+        gameState.autoTimer = setTimeout(() => {
+          advanceCustomer();
+        }, 2400);
+      }
+
+      function advanceCustomer() {
+        clearPendingTimers();
+        gameState.index += 1;
+        if (gameState.index >= gameState.queue.length) {
+          showDaySummary();
+        } else {
+          renderCustomer();
+        }
+      }
+
+      function showDaySummary() {
+        clearPendingTimers();
+        closeDocModal();
+        playSound('dayClear');
+        el.playView.classList.add('hidden');
+        el.summaryView.classList.add('visible');
+
+        const currentDayNum = gameState.dayIndex + 1;
+        const isFinalDay = gameState.dayIndex >= DAY_DEFINITIONS.length - 1;
+        const logsToShow = isFinalDay ? gameState.allLogs : gameState.dayLogs;
+        const totalCount = logsToShow.length;
+        const correctCount = logsToShow.filter((l) => l.isCorrect).length;
+        const totalPay = Math.max(0, gameState.wage * currentDayNum + gameState.balance);
+
+        el.sumFinalWage.textContent = formatWon(gameState.wage);
+        el.sumAccuracyLabel.textContent = isFinalDay ? '전체 3일 정확도' : `Day ${currentDayNum} 정확도`;
+        el.sumAccuracy.textContent = `${correctCount} / ${totalCount}`;
+        el.sumBalance.textContent = formatWon(gameState.balance, true);
+        el.sumBalance.className =
+          'stat-value ' + (gameState.balance >= 0 ? 'approve' : 'reject');
+        el.sumTotalPay.textContent = formatWon(totalPay);
+        el.sumBestNote.textContent = `역대 최고 시급: ${formatWon(gameState.bestWage)}`;
+
+        if (isFinalDay) {
+          el.summaryTitle.textContent = 'Day 1~3 야간 근무 최종 정산 완료';
+          el.sumLogTitle.textContent = '전체 3일간 손님별 판정 기록';
+          el.nextRuleBanner.classList.add('hidden');
+          el.btnSummaryNext.textContent = '처음부터 다시하기';
+
+          if (correctCount === totalCount) {
+            el.summarySubtitle.textContent = '3일간 단 한 명의 진상도 놓치지 않은 전설의 심야 알바생입니다!';
+          } else if (correctCount >= Math.ceil(totalCount * 0.7)) {
+            el.summarySubtitle.textContent = '3일 근무를 무사히 마쳤습니다! 다음 도전에서 만점에 도전해보세요.';
+          } else {
+            el.summarySubtitle.textContent = '고생하셨습니다. 서류를 클릭해 확대하면서 새 규칙까지 꼼꼼히 확인해보세요.';
+          }
+        } else {
+          const nextDayConfig = DAY_DEFINITIONS[gameState.dayIndex + 1];
+          el.summaryTitle.textContent = `Day ${currentDayNum} 근무 정산 완료`;
+          el.summarySubtitle.textContent = `Day ${currentDayNum} 응대를 마쳤습니다. 내일부터는 새로운 근무 규칙이 1개 추가됩니다.`;
+          el.sumLogTitle.textContent = `Day ${currentDayNum} 손님별 판정 기록`;
+          el.nextRuleBanner.innerHTML = `<strong>내일 예고:</strong> ${nextDayConfig.newRuleBanner}`;
+          el.nextRuleBanner.classList.remove('hidden');
+          el.btnSummaryNext.textContent = `Day ${currentDayNum + 1} 출근하기`;
+        }
+
+        el.sumLogList.innerHTML = '';
+        logsToShow.forEach((log, idx) => {
+          const li = document.createElement('li');
+          li.className = 'log-item';
+
+          const left = document.createElement('div');
+          left.className = 'log-left';
+
+          const title = document.createElement('strong');
+          title.textContent = `[Day ${log.day}] ${idx + 1}번 ${log.name} · 내 판정: ${log.playerChoice}`;
+
+          const reason = document.createElement('span');
+          reason.className = 'log-reason';
+          reason.textContent = log.reason;
+
+          left.appendChild(title);
+          left.appendChild(reason);
+
+          const result = document.createElement('span');
+          result.className = `log-result ${log.isCorrect ? 'ok' : 'fail'}`;
+          result.textContent = log.isCorrect ? '정답 (+수당)' : '오답 (-벌금)';
+
+          li.appendChild(left);
+          li.appendChild(result);
+          el.sumLogList.appendChild(li);
+        });
+      }
+
+      function handleSummaryNext() {
+        if (gameState.dayIndex >= DAY_DEFINITIONS.length - 1) {
+          initGame();
+        } else {
+          startDay(gameState.dayIndex + 1);
+        }
+      }
+
+      // 이벤트 연결
+      el.btnApprove.addEventListener('click', () => handleJudgment(true));
+      el.btnReject.addEventListener('click', () => handleJudgment(false));
+      el.btnNextNow.addEventListener('click', advanceCustomer);
+      el.btnHeaderRestart.addEventListener('click', initGame);
+      el.btnSummaryNext.addEventListener('click', handleSummaryNext);
+      el.btnMute.addEventListener('click', toggleMute);
+
+      el.docId.addEventListener('click', () => openDocModal('id'));
+      el.docCoupon.addEventListener('click', () => openDocModal('coupon'));
+      el.docReceipt.addEventListener('click', () => openDocModal('receipt'));
+      el.btnCloseModal.addEventListener('click', closeDocModal);
+      el.docModal.addEventListener('click', (e) => {
+        if (e.target === el.docModal) closeDocModal();
+      });
+
+      // 키보드 단축키 지원
+      document.addEventListener('keydown', (e) => {
+        if (el.docModal.classList.contains('open')) {
+          if (e.key === 'Escape') {
+            e.preventDefault();
+            closeDocModal();
+          }
+          return;
+        }
+        if (el.summaryView.classList.contains('visible')) {
+          if (e.key === 'Enter') handleSummaryNext();
+          return;
+        }
+        if (!gameState.locked) {
+          if (e.key === 'a' || e.key === 'A' || e.key === 'ArrowLeft') {
+            handleJudgment(false);
+          } else if (e.key === 'd' || e.key === 'D' || e.key === 'ArrowRight') {
+            handleJudgment(true);
+          }
+        } else if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          advanceCustomer();
+        }
+      });
+
+      // 게임 시작
+      initGame();
+    </script>
+  </body>
+</html>

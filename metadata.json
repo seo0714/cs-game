@@ -1,0 +1,6 @@
+{
+  "name": "심야 편의점 진상 손님",
+  "description": "서류(신분증·쿠폰·영수증)에서 모순을 찾아 승인·거절하며 시급을 지키는 단일 index.html 웹 게임",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
